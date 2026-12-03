@@ -33,7 +33,9 @@ namespace RouteOptimizer
         private static string confirmButton;
         private static object confirmOwner;
 
-        private static GUIStyle wrap, small, title, done;
+        private static GUIStyle wrap, small, warnSmall, title, done, listButton, listButtonSel;
+        private static bool showIgnored;
+        private static int justIgnored; // the item whose "Don't alarm" was just ticked: stays listed until another item is picked
 
         // feedback for the last change, shown at the top of the window for a while
         private static string lastResult;
@@ -104,10 +106,21 @@ namespace RouteOptimizer
             wrap = new GUIStyle(GUI.skin.label) { wordWrap = true };
             small = new GUIStyle(wrap) { fontSize = Mathf.Max(10, GUI.skin.label.fontSize - 1) };
             small.normal.textColor = GameSkin.TextDim;
+            warnSmall = new GUIStyle(small);
+            warnSmall.normal.textColor = new Color(1f, 0.78f, 0.3f, 1f);
             title = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, wordWrap = true };
             title.normal.textColor = GameSkin.Accent;
             done = new GUIStyle(wrap) { fontStyle = FontStyle.Bold };
             done.normal.textColor = new Color(0.45f, 0.95f, 0.55f, 1f);
+            listButton = new GUIStyle(GUI.skin.button) { wordWrap = true, alignment = TextAnchor.MiddleLeft };
+            listButtonSel = new GUIStyle(GameSkin.SelectedButton) { wordWrap = true, alignment = TextAnchor.MiddleLeft };
+        }
+
+        /// <summary>Shortages in list order: ignored items last, and only when "Show ignored items" is ticked (or the one just ignored, until another item is picked or the box is used).</summary>
+        private static List<ItemShortage> VisibleShortages(IlsReport report)
+        {
+            return report.Shortages.Where(s => showIgnored || s.ItemId == justIgnored || !IlsAlarm.IgnoredItems.Contains(s.ItemId))
+                .OrderBy(s => IlsAlarm.IgnoredItems.Contains(s.ItemId) ? 1 : 0).ToList();
         }
 
         /// <summary>Called from Plugin.OnGUI: the shared skin and UI scale, then the notice and the window.</summary>
@@ -254,7 +267,7 @@ namespace RouteOptimizer
 
             if (tab == 2)
             {
-                GUILayout.Label(L.T("Alarms from the Dashboard Alarms mod, set up from Dashboard charts (chart menu > \"Add alarm...\"). Tick to turn one on or off; Edit opens its settings. The same list is on Ctrl+Shift+A.", "来自 Route Optimizer 模组的警报，从仪表盘图表设置（图表菜单 > “添加警报……”）。勾选可开启或关闭；“编辑”打开其设置。同一列表也可用 Ctrl+Shift+A 打开。"), small);
+                GUILayout.Label(L.T("Alarms from the Dashboard Alarms mod, set up from Dashboard charts (chart menu > \"Add alarm...\"). Tick to turn one on or off; Edit opens its settings. The same list is on Ctrl+Shift+A.", "来自 Dashboard Alarms 模组的警报，从仪表盘图表设置（图表菜单 > “添加警报……”）。勾选可开启或关闭；“编辑”打开其设置。同一列表也可用 Ctrl+Shift+A 打开。"), small);
                 alarmScroll = DashboardAlarmsLink.DrawAlarmRows(alarmScroll, 540);
             }
             else if (report == null)
@@ -343,34 +356,47 @@ namespace RouteOptimizer
         {
             GUILayout.BeginVertical(GUILayout.Width(250));
             GUILayout.Label(L.T("Short items (last game minute)", "短缺物品（最近一游戏分钟）"), GameSkin.Header);
-            itemScroll = GUILayout.BeginScrollView(itemScroll, GUILayout.Height(470));
-            if (report.Shortages.Count == 0)
+            List<ItemShortage> shown = VisibleShortages(report);
+            int ignoredCount = report.Shortages.Count(s => IlsAlarm.IgnoredItems.Contains(s.ItemId));
+            // no horizontal scroll bar: the buttons wrap to the list width
+            itemScroll = GUILayout.BeginScrollView(itemScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUILayout.Height(ignoredCount > 0 ? 444 : 470));
+            if (shown.Count == 0)
             {
-                GUILayout.Label(L.T("No ILS demand slot ran dry more than 1% of the time. Nothing is short.", "没有星际物流站需求栏位断供超过 1% 的时间。没有短缺。"), wrap);
+                GUILayout.Label(report.Shortages.Count == 0
+                    ? L.T("No item's ILS were dry 1% of the time, and no single ILS 10%. Nothing is short.", "没有物品的星际物流站断供达到 1% 的时间，也没有单个站达到 10%。没有短缺。")
+                    : L.T("Only ignored items are short.", "只有已忽略的物品短缺。"), wrap);
             }
-            foreach (ItemShortage s in report.Shortages)
+            foreach (ItemShortage s in shown)
             {
                 bool sel = s.ItemId == selectedItem;
                 bool ignored = IlsAlarm.IgnoredItems.Contains(s.ItemId);
-                string label = string.Format(CultureInfo.InvariantCulture, L.T("{0}\n  dry {1:0.#}% · {2}/{3} ILS · {4}{5}", "{0}\n  断供 {1:0.#}% · {2}/{3} 站 · {4}{5}"),
-                    s.Name, s.DryPct, s.SlotsDry10, s.DemandSlots, DryCauses.Label(s.MainCause), ignored ? L.T(" · ignored", " · 已忽略") : "");
-                if (GUILayout.Button(label, sel ? GameSkin.SelectedButton : GUI.skin.button))
+                string label = string.Format(CultureInfo.InvariantCulture, L.T("{0}{5}\n  dry {1:0.#}% · {2}/{3} ILS\n  {4}", "{0}{5}\n  断供 {1:0.#}% · {2}/{3} 站\n  {4}"),
+                    s.Name, s.DryPct, s.SlotsDry10, s.DemandSlots, DryCauses.Label(s.MainCause), ignored ? L.T(" (ignored)", "（已忽略）") : "");
+                if (GUILayout.Button(label, sel ? listButtonSel : listButton))
                 {
                     selectedItem = s.ItemId;
+                    if (s.ItemId != justIgnored) justIgnored = 0;
                     ClearConfirm();
                 }
             }
             GUILayout.EndScrollView();
+            if (ignoredCount > 0)
+            {
+                bool was = showIgnored;
+                showIgnored = GameSkin.Toggle(showIgnored, L.T($"Show ignored items ({ignoredCount})", $"显示已忽略的物品（{ignoredCount}）"), GUILayout.ExpandWidth(false));
+                if (showIgnored != was) justIgnored = 0;
+            }
             GUILayout.EndVertical();
         }
 
         private static void DrawDetails(IlsReport report)
         {
             GUILayout.BeginVertical();
-            ItemShortage item = report.Shortages.FirstOrDefault(s => s.ItemId == selectedItem);
-            if (item == null && report.Shortages.Count > 0)
+            List<ItemShortage> shown = VisibleShortages(report);
+            ItemShortage item = shown.FirstOrDefault(s => s.ItemId == selectedItem);
+            if (item == null && shown.Count > 0)
             {
-                item = report.Shortages[0];
+                item = shown[0];
                 selectedItem = item.ItemId;
             }
             detailScroll = GUILayout.BeginScrollView(detailScroll, GUILayout.Height(490));
@@ -399,6 +425,7 @@ namespace RouteOptimizer
             if (ig != ignored)
             {
                 if (ig) IlsAlarm.IgnoredItems.Add(item.ItemId); else IlsAlarm.IgnoredItems.Remove(item.ItemId);
+                justIgnored = ig ? item.ItemId : 0;
             }
 
             if (report.Suppliers.TryGetValue(item.ItemId, out SupplierAdvice sup))
@@ -461,7 +488,7 @@ namespace RouteOptimizer
             if (p.Local != null && p.Local.NotLocalDemand.Count > 0)
             {
                 LocalAdvice l = p.Local;
-                GUILayout.Label(L.T($"This planet has its own {item.Name}: {l.Suppliers} local suppliers ({l.Miners} advanced miners), {l.Stock:N0} in stock. "
+                GUILayout.Label(L.T($"This planet has its own {item.Name}: {l.Suppliers} local supplier{(l.Suppliers == 1 ? "" : "s")} ({l.Miners} advanced miner{(l.Miners == 1 ? "" : "s")}), {l.Stock:N0} in stock. "
                     + $"{l.NotLocalDemand.Count} of the starved ILS don't receive it locally.",
                     $"本星球自有 {item.Name}：{l.Suppliers} 个本地供应者（{l.Miners} 台大型采矿机），库存 {l.Stock:N0}。断供的站中有 {l.NotLocalDemand.Count} 个未设置本地接收。"), wrap);
                 if (l.WithoutDrones > 0)
@@ -495,8 +522,8 @@ namespace RouteOptimizer
             if (p.Local != null && p.Local.AlreadyLocal > 0)
             {
                 LocalAdvice l = p.Local;
-                GUILayout.Label(L.T($"{l.AlreadyLocal} of the starved ILS already receive {item.Name} locally from {l.Suppliers} local suppliers "
-                    + $"({l.Miners} advanced miners, {l.Stock:N0} in stock), and still run dry: local supply isn't keeping up for them. "
+                GUILayout.Label(L.T($"{l.AlreadyLocal} of the starved ILS already receive {item.Name} locally from {l.Suppliers} local supplier{(l.Suppliers == 1 ? "" : "s")} "
+                    + $"({l.Miners} advanced miner{(l.Miners == 1 ? "" : "s")}, {l.Stock:N0} in stock), and still run dry: local supply isn't keeping up for them. "
                     + "Routes to nearby planets add to it.",
                     $"断供的站中有 {l.AlreadyLocal} 个已从 {l.Suppliers} 个本地供应者（{l.Miners} 台大型采矿机，库存 {l.Stock:N0}）本地接收 {item.Name}，但仍断供：本地供应跟不上。到附近星球的航线可以补充。"), small);
             }
@@ -575,9 +602,9 @@ namespace RouteOptimizer
         {
             GUILayout.Label(L.T(
                 $"Planets that get an item from farther away than they need to, short or not. A nearer planet with stock, spare ships (out or charging under half the time) and no route yet must hold for {IlsCensus.RouteReviewHoldWindows} game minutes in a row before it shows. "
-                + "\"Add route\" adds the nearer supplier. \"Replace\" also switches off (doesn't delete) this planet's routes for the item to farther suppliers, because the game shares trips between all routed suppliers. Ship and warp estimates come from round-trip times measured by distance at Logistics Carrier Engine level 84 (vessel speed 25,500 m/s).",
+                + "\"Add route\" adds the nearer supplier. \"Replace\" also switches off (doesn't delete) this planet's routes for the item to farther suppliers, because the game shares trips between all routed suppliers. Ship and warp estimates use round-trip times measured by distance, at your current vessel speed when the box below is ticked.",
                 $"列出从比必要更远的地方获取物品的星球（无论是否短缺）。更近的星球需有库存、有空闲运输船（外出或充电不到一半时间）且尚无航线，并连续保持 {IlsCensus.RouteReviewHoldWindows} 个游戏分钟才会显示。"
-                + "“添加航线”添加更近的供应方。“替换”还会关闭（不删除）该星球此物品到更远供应方的航线，因为游戏会在所有有航线的供应方之间轮流派船。运输船与曲速估算基于在运输船引擎（Logistics Carrier Engine）84 级（运输船速度 25,500 米/秒）下按距离实测的往返时间。"), small);
+                + "“添加航线”添加更近的供应方。“替换”还会关闭（不删除）该星球此物品到更远供应方的航线，因为游戏会在所有有航线的供应方之间轮流派船。运输船与曲速估算基于按距离实测的往返时间；勾选下方选项时按你当前的运输船速度计算。"), small);
             GUILayout.BeginHorizontal();
             bool cur = GameSkin.Toggle(IlsCensus.UseCurrentVesselSpeed, L.T("Make suggestions based on my current vessel speed (Logistics Carrier Engine research)", "根据我当前的运输船速度给出建议（运输船引擎研究）"), GUILayout.ExpandWidth(false));
             if (cur != IlsCensus.UseCurrentVesselSpeed)
@@ -707,18 +734,18 @@ namespace RouteOptimizer
         {
             GUILayout.BeginVertical(GUILayout.Width(210));
             GUILayout.Label(L.T("Items shipped by ILS", "星际物流运输的物品"), GameSkin.Header);
-            supplyItemScroll = GUILayout.BeginScrollView(supplyItemScroll, GUILayout.Height(520));
+            supplyItemScroll = GUILayout.BeginScrollView(supplyItemScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUILayout.Height(520));
             var items = report.Supply
-                .OrderByDescending(kv => SuggestedTotal(kv.Value))
-                .ThenByDescending(kv => report.Shortages.Any(x => x.ItemId == kv.Key))
+                .OrderByDescending(kv => report.Shortages.Any(x => x.ItemId == kv.Key))
+                                .ThenByDescending(kv => SuggestedTotal(kv.Value))
                 .ThenByDescending(kv => kv.Value.Sum(r => double.IsNaN(r.ShippedPerMin) ? 0 : r.ShippedPerMin))
                 .ToList();
             foreach (var kv in items)
             {
                 int extra = SuggestedTotal(kv.Value);
                 bool sel = kv.Key == selectedSupplyItem;
-                string label = IlsCensus.ItemName(kv.Key) + L.T($"\n  {kv.Value.Count} planets", $"\n  {kv.Value.Count} 个星球") + (extra > 0 ? L.T($" · +{extra} ILS suggested", $" · 建议 +{extra} 个站") : "");
-                if (GUILayout.Button(label, sel ? GameSkin.SelectedButton : GUI.skin.button))
+                string label = IlsCensus.ItemName(kv.Key) + L.T($"\n  {kv.Value.Count} planets", $"\n  {kv.Value.Count} 个星球") + (extra > 0 ? L.T($" · +{extra} ILS would help", $" · +{extra} 个站有帮助") : "");
+                if (GUILayout.Button(label, sel ? listButtonSel : listButton))
                 {
                     selectedSupplyItem = kv.Key;
                 }
@@ -749,18 +776,20 @@ namespace RouteOptimizer
             }
             string name = IlsCensus.ItemName(selectedSupplyItem);
             GUILayout.Label(L.T($"{name}: supplier planets", $"{name}：供应星球"), GameSkin.Header);
-            GUILayout.Label(L.T("Per minute, over the last game minute. \"Can make\" is the game's max production at your current research "
-                + "(mining speed included), so it rises with Vein Utilization. \"Ships out\" is how often all of the planet's ILS ships are away; "
-                + "they are shared by every item those ILS carry. \"Charging\" is how often they have idle ships but too little energy "
-                + "for a ~10 LY warp trip. More supply ILS are suggested only for items some ILS are short of, on planets "
-                + "whose ships are out or charging half the time or more while stock stays 80%+ full: spare output divided by what one of its ILS ships now.",
-                "每分钟数值，基于最近一游戏分钟。“可产”是按当前科技计算的游戏最大产能（含采矿速度），会随矿物利用升级而提高。“船外出”是该星球所有运输船都在外的时间占比；"
-                + "运输船由这些站运输的所有物品共用。“充电”是有空闲运输船但能量不足以进行约 10 光年曲速航行的时间占比。只有当某些站缺少该物品，且该星球至少一半时间运输船外出或在充电、库存保持 80% 以上时，才建议增加供应站：数量 = 剩余产能 ÷ 每个站当前运量。"), small);
+            GUILayout.Label(L.T("Per minute, over the last game minute. \"Can export\" is the game's max production at your current research "
+                + "(the Production stats figure, so it rises with Vein Utilization) minus what the planet uses itself. \"ILS can carry\" is an "
+                + "estimate of the most its supply ILS can move: its vessels not busy with other items, full loads, at your current vessel "
+                + "speed and its average shipping distance, plus what other planets' vessels fetch from it now. When it can export more than "
+                + "its ILS can carry and its ILS are already 75%+ used, +ILS is how many more would carry it all; below 75%, demand is the limit, not its ILS. \"Ships out\" is how "
+                + "often all its vessels are away; \"Charging\" how often idle vessels lack the energy for a ~10 LY warp trip.",
+                "每分钟数值，基于最近一游戏分钟。“可运出”是按当前科技计算的游戏最大产能（即生产统计中的数值，随矿物利用提高）减去本星球自用。"
+                + "“站点运力”是其供应站最多能运出的估算值：未被其他物品占用的运输船、满载、按当前运输船速度和平均运输距离，再加上其他星球运输船目前从这里取走的量。"
+                + "当可运出量超过站点运力且站点运力已使用 75% 以上时，“+站”是运出全部所需增加的站数；低于 75% 时，限制在于需求而非站点。“船外出”是所有运输船都在外的时间占比；“充电”是空闲运输船能量不足以进行约 10 光年曲速航行的时间占比。"), small);
 
-            float[] w = { 140, 34, 44, 58, 62, 66, 62, 60, 62, 54, 40 };
+            float[] w = { 140, 34, 44, 58, 62, 74, 70, 84, 40 };
             string[] head = L.Zh
-                ? new[] { "星球", "站数", "满度", "船外出", "充电", "可产", "产量", "自用", "运出", "每站", "+站" }
-                : new[] { "Planet", "ILS", "Full", "Ships out", "Charging", "Can make", "Makes", "Uses", "Ships", "per ILS", "+ILS" };
+                ? new[] { "星球", "站数", "满度", "船外出", "充电", "可运出", "运出", "运力（估）", "+站" }
+                : new[] { "Planet", "ILS", "Full", "Ships out", "Charging", "Can export", "Ships now", "Can carry (est.)", "+ILS" };
             GUILayout.BeginHorizontal();
             for (int i = 0; i < head.Length; i++) GUILayout.Label(head[i], title, GUILayout.Width(w[i]));
             GUILayout.EndHorizontal();
@@ -773,20 +802,19 @@ namespace RouteOptimizer
                 GUILayout.Label($"{r.FillPct:0}%", GUILayout.Width(w[2]));
                 GUILayout.Label($"{r.AllShipsOutPct:0}%", GUILayout.Width(w[3]));
                 GUILayout.Label($"{r.ChargingPct:0}%", GUILayout.Width(w[4]));
-                GUILayout.Label(double.IsNaN(r.CapacityPerMin) ? L.T("counting", "统计中") : Num(r.CapacityPerMin), GUILayout.Width(w[5]));
-                GUILayout.Label(Num(r.ProducedPerMin), GUILayout.Width(w[6]));
-                GUILayout.Label(Num(r.UsedPerMin), GUILayout.Width(w[7]));
-                GUILayout.Label(Num(r.ShippedPerMin), GUILayout.Width(w[8]));
-                GUILayout.Label(Num(r.PerIlsPerMin), GUILayout.Width(w[9]));
-                GUILayout.Label(r.SuggestedExtraIls > 0 ? "+" + r.SuggestedExtraIls : "", r.SuggestedExtraIls > 0 ? done : GUI.skin.label, GUILayout.Width(w[10]));
+                GUILayout.Label(double.IsNaN(r.CapacityPerMin) && double.IsNaN(r.ExportPerMin) ? L.T("counting", "统计中") : Num(r.ExportPerMin), GUILayout.Width(w[5]));
+                GUILayout.Label(Num(r.ShippedPerMin), GUILayout.Width(w[6]));
+                GUILayout.Label(double.IsNaN(r.CarryPerMin) ? "?" : Num(r.CarryPerMin), GUILayout.Width(w[7]));
+                GUILayout.Label(r.SuggestedExtraIls > 0 ? "+" + r.SuggestedExtraIls : "", r.SuggestedExtraIls > 0 ? done : GUI.skin.label, GUILayout.Width(w[8]));
                 GUILayout.EndHorizontal();
-                GUILayout.Label("    " + r.Verdict, small);
+                bool near = r.SuggestedExtraIls > 0;
+                GUILayout.Label("    " + r.Verdict, near ? warnSmall : small);
             }
             GUILayout.EndScrollView();
             int total = SuggestedTotal(rows);
             GUILayout.Label(total > 0
-                ? L.T($"Suggested: {total} more {name} supply ILS across {rows.Count(r => r.SuggestedExtraIls > 0)} planet(s).", $"建议：在 {rows.Count(r => r.SuggestedExtraIls > 0)} 个星球上共增加 {total} 个 {name} 供应站。")
-                : L.T($"No {name} supplier planet is short of ships right now.", $"目前没有 {name} 供应星球缺少运输船。"), wrap);
+                ? L.T($"{rows.Count(r => r.SuggestedExtraIls > 0)} planet(s) are near their ILS limit for {name}: {total} more supply ILS would let them ship all they can make.", $"{rows.Count(r => r.SuggestedExtraIls > 0)} 个星球的 {name} 接近站点运力上限：再增加 {total} 个供应站即可运出全部产能。")
+                : L.T($"No {name} supplier is near its ILS limit: more ILS won't help now.", $"没有 {name} 供应星球接近站点运力上限：目前增加站点无济于事。"), wrap);
             GUILayout.EndVertical();
         }
 

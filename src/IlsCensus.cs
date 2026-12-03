@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace RouteOptimizer
@@ -44,6 +45,10 @@ namespace RouteOptimizer
             public int PlanetId, ItemId, Stations;
             public long StationSamples, AllShipsOut, Charging;
             public double FillSum;
+            // vessel samples: all vessels at these ILS, their vessels out on any trip, and trips of this item by
+            // their own vessels (Own) or by the consumers' vessels fetching it (Fetched), with the trip distance
+            public long ShipsSum, WorkSum, OwnTrips, FetchedTrips, DistTrips;
+            public double DistLySum;
         }
 
         private sealed class SupplyAgg
@@ -62,6 +67,8 @@ namespace RouteOptimizer
         // lifetime produced / consumed / shipped out per (planet, item) at the last report
         private static readonly Dictionary<long, (long prod, long cons, long outv)> lastPlanetTotals = new Dictionary<long, (long, long, long)>();
         private const int MaxSuggestedIls = 20;
+        /// <summary>Share of its ILS carry a planet must already use before more ILS are suggested.</summary>
+        public const double NearLimitPct = 75;
         // Trip energy = 6 MJ + 30 J/m x distance + min(speed, 3000) x 200 kJ + 100 MJ to warp; about 1.4 GJ for 10 LY.
         private const long ChargingBelowJ = 1_400_000_000;
         private static int samples;
@@ -190,6 +197,8 @@ namespace RouteOptimizer
                         sup.Stations++;
                         sup.StationSamples++;
                         sup.FillSum += (double)st.count / st.max;
+                        sup.ShipsSum += sc.idleShipCount + sc.workShipCount;
+                        sup.WorkSum += sc.workShipCount;
                         if (sc.idleShipCount == 0)
                         {
                             sup.AllShipsOut++;
@@ -294,6 +303,16 @@ namespace RouteOptimizer
                     }
                     slot.Sources.TryGetValue(supplier.planetId, out int c);
                     slot.Sources[supplier.planetId] = c + 1;
+                    if (suppliers.TryGetValue(((long)supplier.planetId << 20) | (uint)item, out SupplierStat ss))
+                    {
+                        if (supplier == sc) ss.OwnTrips++; else ss.FetchedTrips++;
+                        double ly = supplier.planetId != consumer.planetId ? Ly(GameMain.galaxy, supplier.planetId, consumer.planetId) : double.NaN;
+                        if (!double.IsNaN(ly))
+                        {
+                            ss.DistLySum += ly;
+                            ss.DistTrips++;
+                        }
+                    }
                 }
             }
             samples++;
@@ -392,7 +411,8 @@ namespace RouteOptimizer
                 long n = g.Sum(s => (long)s.Samples);
                 long dry = g.Sum(s => (long)s.Dry);
                 double dryPct = n == 0 ? 0 : 100.0 * dry / n;
-                if (dryPct < 1.0)
+                // short: dry 1%+ overall, or any single ILS starved (dry 10%+) even when the rest keep the average low
+                if (dryPct < 1.0 && !g.Any(s => s.Dry >= s.Samples * StarvedShare))
                 {
                     continue;
                 }
@@ -668,6 +688,7 @@ namespace RouteOptimizer
             AstroTrafficStat[] trafficPool = data.statistics?.traffic?.factoryTrafficPool;
             var seen = new HashSet<long>();
             var shortItems = new HashSet<int>(report.Shortages.Select(x => x.ItemId));
+            var made = new List<(SupplyRow row, SupplierStat sup)>();
             foreach (SupplierStat sup in suppliers.Values)
             {
                 if (sup.StationSamples == 0)
@@ -714,13 +735,27 @@ namespace RouteOptimizer
                     if (row.SupplyIls > 0) row.PerIlsPerMin = row.ShippedPerMin / row.SupplyIls;
                 }
                 lastPlanetTotals[key] = (prod, cons, outv);
-                Suggest(row, shortItems.Contains(sup.ItemId));
+                made.Add((row, sup));
                 if (!report.Supply.TryGetValue(sup.ItemId, out var rows))
                 {
                     rows = new List<SupplyRow>();
                     report.Supply[sup.ItemId] = rows;
                 }
                 rows.Add(row);
+            }
+            // Average shipping distance per item, for suppliers that shipped nothing measurable this window.
+            var itemLy = made.Where(m => m.sup.DistTrips > 0).GroupBy(m => m.sup.ItemId)
+                .ToDictionary(g => g.Key, g => g.Sum(m => m.sup.DistLySum) / g.Sum(m => m.sup.DistTrips));
+            int carries = GameMain.history?.logisticShipCarries ?? 0;
+            foreach (var (row, sup) in made)
+            {
+                row.AvgLy = sup.DistTrips > 0 ? sup.DistLySum / sup.DistTrips : itemLy.TryGetValue(sup.ItemId, out double l) ? l : double.NaN;
+                EstimateCarry(row, sup, carries);
+                Suggest(row, shortItems.Contains(sup.ItemId));
+            }
+            foreach (var g in made.GroupBy(m => m.sup.ItemId))
+            {
+                ApplyItemNeed(g.Select(m => m.row).ToList(), shortItems.Contains(g.Key));
             }
             foreach (long k in lastPlanetTotals.Keys.Where(k => !seen.Contains(k)).ToList())
             {
@@ -734,55 +769,102 @@ namespace RouteOptimizer
         }
 
         /// <summary>
-        /// More supply ILS help when the planet's ships are all out most of the time while its stock stays high:
-        /// output is waiting for ships. Extra ILS = spare output / what one of its ILS ships now.
-        /// Spare output = capacity (or actual production, before a recount) - local use - shipped.
+        /// What its supply ILS can move at most, per minute: its own vessels that aren't busy with other items, each
+        /// carrying a full load per round trip (the measured trip-time model at the current vessel speed and this
+        /// planet's average shipping distance), plus what the consumers' own vessels fetch from it now (adding supply
+        /// ILS doesn't add consumer vessels, so that part is taken as measured).
         /// </summary>
-        private static void Suggest(SupplyRow r, bool itemShort)
+        private static void EstimateCarry(SupplyRow r, SupplierStat sup, int carries)
         {
-            // Ships belong to the station, not the item: an ILS that carries several items can be busy with another one.
-            // Extra ILS only ship more of this item if somebody is waiting for it, so suggest them only for short items.
-            if (!itemShort)
-            {
-                r.Verdict = r.AllShipsOutPct + r.ChargingPct >= SaturatedBusy * 100
-                    ? L.T("ships busy or charging (shared with the other items these ILS carry), but no ILS is short of this item: no more needed", "运输船繁忙或在充电（与这些站运输的其他物品共用），但没有站缺少此物品：无需增加")
-                    : L.T("idle ships and no ILS short of this item: no more needed", "有空闲运输船且没有站缺少此物品：无需增加");
-                return;
-            }
-            bool shipsOut = r.AllShipsOutPct >= SaturatedBusy * 100;
-            bool charging = r.ChargingPct >= 25;
-            bool busy = r.AllShipsOutPct + r.ChargingPct >= SaturatedBusy * 100;
-            bool full = r.FillPct >= SaturatedFill * 100;
-            string limit = shipsOut ? L.T("short of ships", "运输船不足") : charging ? L.T("idle ships waiting to charge", "空闲运输船在等待充电") : L.T("short of ships or energy", "运输船或能量不足");
-            if (!busy)
-            {
-                r.Verdict = L.T("idle, charged ships most of the time: more ILS wouldn't ship more", "大部分时间有已充电的空闲运输船：增加站点不会运出更多");
-                return;
-            }
-            if (!full)
-            {
-                r.Verdict = L.T("ships busy, stock low: make more here first", "运输船繁忙且库存偏低：请先在此增产");
-                return;
-            }
             double make = !double.IsNaN(r.CapacityPerMin) ? r.CapacityPerMin : r.ProducedPerMin;
             double used = double.IsNaN(r.UsedPerMin) ? 0 : r.UsedPerMin;
-            if (double.IsNaN(make) || double.IsNaN(r.ShippedPerMin) || double.IsNaN(r.PerIlsPerMin) || r.PerIlsPerMin <= 0)
+            r.ExportPerMin = double.IsNaN(make) ? double.NaN : Math.Max(0, make - used);
+            if (samples <= 0 || carries <= 0 || double.IsNaN(r.AvgLy) || r.SupplyIls <= 0)
             {
-                r.Verdict = limit + L.T(" (measuring)", "（测量中）");
-                r.SuggestedExtraIls = 1;
                 return;
             }
-            double spare = make - used - r.ShippedPerMin;
-            if (spare <= 0)
-            {
-                r.Verdict = limit + L.T(", but no spare output to ship", "，但没有剩余产能可运出");
-                return;
-            }
-            r.SuggestedExtraIls = Math.Max(1, Math.Min(MaxSuggestedIls, (int)Math.Ceiling(spare / r.PerIlsPerMin)));
-            r.Verdict = L.T($"{limit}: about {spare:N0}/min spare, one of its ILS ships {r.PerIlsPerMin:N0}/min", $"{limit}：约 {spare:N0}/分钟剩余产能，每个站运出 {r.PerIlsPerMin:N0}/分钟")
-                + (charging ? L.T(". Check the planet's power and these ILS' max charging power first: each extra ILS also charges separately", "。请先检查该星球的电力和这些站的最大充电功率：每个新增的站也会单独充电") : "")
-                + (r.SuggestedExtraIls == MaxSuggestedIls ? L.T($" (capped at {MaxSuggestedIls})", $"（上限 {MaxSuggestedIls}）") : "");
+            double ships = Math.Max(0, (double)(sup.ShipsSum - sup.WorkSum + sup.OwnTrips) / samples);
+            double own = ships * carries * 60.0 / RoundTripSeconds(r.AvgLy);
+            long trips = sup.OwnTrips + sup.FetchedTrips;
+            double fetched = trips > 0 && !double.IsNaN(r.ShippedPerMin) ? Math.Max(0, r.ShippedPerMin) * sup.FetchedTrips / trips : 0;
+            r.CarryPerMin = own + fetched;
+            r.CarryPerIlsPerMin = own / r.SupplyIls;
         }
+
+        /// <summary>
+        /// Which limit the planet hits first. If it can export more than its ILS can carry, more ILS would let it ship
+        /// more, and the suggestion is the gap divided by what one of its ILS can carry (shown whether or not anybody
+        /// is short now: it is the room to grow). If its ILS can carry everything it can export, more ILS won't help.
+        /// </summary>
+        public static void Suggest(SupplyRow r, bool itemShort)
+        {
+            string charging = r.ChargingPct >= 25
+                ? L.T($" Idle vessels wait to charge {r.ChargingPct:0}% of the time: check the planet's power and these ILS' max charging power.", $" 空闲运输船 {r.ChargingPct:0}% 的时间在等待充电：请检查该星球的电力和这些站的最大充电功率。")
+                : "";
+            if (double.IsNaN(r.ExportPerMin) || double.IsNaN(r.CarryPerMin))
+            {
+                r.Limit = SupplyLimit.Unknown;
+                r.Verdict = L.T("measuring (needs a game minute of shipping)", "测量中（需要一游戏分钟的运输数据）") + charging;
+                return;
+            }
+            double ceiling = Math.Min(r.ExportPerMin, r.CarryPerMin);
+            r.LoadShare = ceiling > 0 && !double.IsNaN(r.ShippedPerMin) ? r.ShippedPerMin / ceiling : double.NaN;
+            if (r.CarryPerMin >= r.ExportPerMin)
+            {
+                r.Limit = SupplyLimit.Throughput;
+                r.Verdict = L.T("Throughput maximized. More ILS won't help.", "运力已足够运出全部产能。增加站点无济于事。") + charging;
+                return;
+            }
+            r.Limit = SupplyLimit.Ils;
+            if (double.IsNaN(r.CarryPerIlsPerMin) || r.CarryPerIlsPerMin <= 0)
+            {
+                r.SuggestedExtraIls = 1;
+                r.Verdict = L.T("It can make more than its ILS can carry: more ILS would help.", "产能超过站点运力：增加站点会有帮助。") + charging;
+                return;
+            }
+            double gap = r.ExportPerMin - r.CarryPerMin;
+            int extra = Math.Max(1, Math.Min(MaxSuggestedIls, (int)Math.Ceiling(gap / r.CarryPerIlsPerMin)));
+            string capped = extra == MaxSuggestedIls ? L.T($" (capped at {MaxSuggestedIls})", $"（上限 {MaxSuggestedIls}）") : "";
+            double pct = double.IsNaN(r.LoadShare) ? 0 : 100 * r.LoadShare;
+            if (pct >= NearLimitPct)
+            {
+                // its ILS already move most of what they can: more demand would go unserved without more ILS
+                r.SuggestedExtraIls = extra;
+                r.Verdict = L.T($"Near its ILS limit ({pct:0}% used). +{extra} ILS{capped} would let it ship all {Num(r.ExportPerMin)}/min.", $"接近站点运力上限（已用 {pct:0}%）。+{extra} 个站{capped} 即可运出全部 {Num(r.ExportPerMin)}/分钟。") + charging;
+                return;
+            }
+            // room to grow: demand, not its ILS, limits it now, so no +ILS yet
+            r.Verdict = L.T($"OK now ({pct:0}% of what its ILS can carry). It can make more than its ILS can carry: if demand grows past that, about {extra} more ILS{capped} would let it ship all {Num(r.ExportPerMin)}/min.", $"目前正常（已用站点运力的 {pct:0}%）。产能超过站点运力：若需求增长超过运力，约再增加 {extra} 个站{capped} 即可运出全部 {Num(r.ExportPerMin)}/分钟。")
+                + charging;
+        }
+
+        /// <summary>
+        /// More ILS for an item only help if it is short somewhere, or if its suppliers together already ship
+        /// 75%+ of what their ILS can carry. Otherwise the others have room: drop the per-planet suggestions.
+        /// </summary>
+        public static void ApplyItemNeed(List<SupplyRow> rows, bool itemShort)
+        {
+            if (itemShort || !rows.Any(r => r.SuggestedExtraIls > 0))
+            {
+                return;
+            }
+            var known = rows.Where(r => !double.IsNaN(r.CarryPerMin) && !double.IsNaN(r.ShippedPerMin)).ToList();
+            double carry = known.Sum(r => r.CarryPerMin), shipped = known.Sum(r => r.ShippedPerMin);
+            double pct = carry > 0 ? 100 * shipped / carry : 0;
+            if (pct >= NearLimitPct)
+            {
+                return;
+            }
+            foreach (SupplyRow r in rows.Where(r => r.SuggestedExtraIls > 0))
+            {
+                double own = double.IsNaN(r.LoadShare) ? 0 : 100 * r.LoadShare;
+                r.SuggestedExtraIls = 0;
+                r.Verdict = L.T($"Near its ILS limit ({own:0}% used), but nothing is short and all suppliers together ship only {pct:0}% of what their ILS can carry: more ILS here won't help now.",
+                    $"接近站点运力上限（已用 {own:0}%），但没有短缺，且所有供应星球合计只用了站点运力的 {pct:0}%：目前在此增加站点无济于事。");
+            }
+        }
+
+        private static string Num(double v) => double.IsNaN(v) ? "-" : v >= 1e6 ? (v / 1e6).ToString("0.##", CultureInfo.InvariantCulture) + "M" : v >= 1e4 ? (v / 1e3).ToString("0.#", CultureInfo.InvariantCulture) + "k" : v.ToString("N0", CultureInfo.InvariantCulture);
 
         /// <summary>Ask the game to count max production for these planets (one planet per tick).</summary>
         public static void RequestCapacity(IEnumerable<int> planetIds)

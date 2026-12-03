@@ -4,25 +4,22 @@ Finds out what your Dyson Sphere Program **interstellar logistics** run short on
 also finds **shorter routes** that would free ships and save warpers, even when nothing is short. Fixes take one
 click and can be undone.
 
-**Shortcut: Ctrl+Shift+I** opens and closes the Route Optimizer window.
+**Shortcut: Left Ctrl + Left Shift + I** opens and closes the Route Optimizer window. The right Ctrl and Shift
+keys don't work for it. It can be changed in the config (`UI.WindowHotkey`).
 
-**中文：** 支持简体中文（游戏语言设为简体中文时自动切换），见下方 [中文说明](#中文说明)。中文由 AI 语言模型生成，作者不懂中文。快捷键：**Ctrl+Shift+I** 打开航线优化器。
+**中文：** 支持简体中文（游戏语言设为简体中文时自动切换），见下方 [中文说明](#中文说明)。中文由 AI 语言模型生成，作者不懂中文。快捷键：**左 Ctrl + 左 Shift + I** 打开航线优化器（右侧的 Ctrl 和 Shift 无效）。
 
-**Works with Dashboard Alarms.** Neither mod depends on the other, but they are designed to work together.
-[Dashboard Alarms](https://thunderstore.io/c/dyson-sphere-program/p/buffy5490/DashboardAlarms/) (Ctrl+Shift+A)
-puts alarms on Dashboard charts. With both installed:
-- this window gets a **Dashboard alarms** tab with the same list as Ctrl+Shift+A;
-- the alarm list gets a **Route Optimizer** button;
-- the ILS shortage notice sits under the alarm banner;
-- both use the same game-style look.
+Neither this mod nor [Dashboard Alarms](https://thunderstore.io/c/dyson-sphere-program/p/buffy5490/DashboardAlarms/)
+depends on the other, but they are designed to work together.
 
 ## Features
 
 - **Shortages:** which items' ILS ran dry in the last game minute, how often, and the main reason. For each
   starved planet: where the item comes from now and the nearest planets that have it in stock. Set up routes to
   them, or switch starved ILS to local receive, with one click.
-- **Supply planets:** for every item shipped by ILS, what each supplier planet can make (rises with Vein
-  Utilization), makes, uses and ships. Also how busy its ships are, and how many more supply ILS would help.
+- **Supply planets:** for every item shipped by ILS, what each supplier planet can export (rises with Vein
+  Utilization), ships now, and how much its ILS can carry. It says whether more ILS would let it ship more, or
+  whether its throughput is already maximized.
 - **Route review:** planets getting an item from farther away than they need to. It suggests a nearer supplier,
   with an estimate of the ships freed and warp trips saved.
 - **ILS shortage alarm:** a notice (and sound) when an item's ILS run dry.
@@ -42,14 +39,19 @@ To install by hand, copy `RouteOptimizer.dll` to `BepInEx/plugins/RouteOptimizer
 
 ## The window (Ctrl+Shift+I)
 
-It has three tabs, plus **Dashboard alarms** when Dashboard Alarms is installed. Results cover the last game
+It has three tabs. Results cover the last game
 minute. Give it 2-3 minutes after loading for every column, and about 10 minutes after a change, because new
 routes take a while to replace orders already placed.
 
 ### Shortages
 
+![The Shortages tab: coal is short because trips are too long; the details explain why and show the supply side and each starved planet](https://raw.githubusercontent.com/Buffylvr/DSPRouteOptimizer/main/docs/screenshots/shortages.png)
+
+![Further down: a starved planet's current sources and the nearest planets with coal in stock, ticked and ready for "Set up routes"](https://raw.githubusercontent.com/Buffylvr/DSPRouteOptimizer/main/docs/screenshots/shortages-routes.png)
+
 - **Short items** (left): every item whose ILS demand slots were dry (under 2% full) at least 1% of the last game
-  minute, worst first, with the main reason.
+  minute, or with any single ILS dry 10%+ of it, worst first, with the main reason. Items you ignore are hidden
+  unless **Show ignored items** is ticked.
 - **Details** (right): produced and used per minute, supply stock, and what the main reason means. It also shows
   whether the supplier planets are short of ships, and every **starved planet** (an ILS dry 10%+ of the time):
   - where the item comes from now, and the average distance;
@@ -66,18 +68,35 @@ first.
 
 ### Supply planets
 
+![The Supply planets tab: two coal planets near their ILS limit (+4 and +3 ILS), the others limited by demand, not their ILS](https://raw.githubusercontent.com/Buffylvr/DSPRouteOptimizer/main/docs/screenshots/supply-planets.png)
+
 For each item shipped by ILS, every supplier planet with:
 - its supply ILS, and how full they are;
-- how often all its ships are out, and how often idle ships are waiting to charge;
-- what it **can make** (the game's max production at your current research, so it rises with Vein Utilization),
-  makes, uses itself and ships;
-- how much one of its ILS ships.
+- how often all its vessels are out, and how often idle vessels are waiting to charge;
+- **Can export:** the game's max production at your current research (the Production stats figure, so it rises
+  with Vein Utilization) minus what the planet uses itself;
+- **Ships now:** what it actually sends to other planets;
+- **ILS can carry:** an estimate of the most its supply ILS can move. It counts its vessels not busy with other
+  items, full loads, your current vessel speed and the planet's average shipping distance, plus what other
+  planets' vessels fetch from it now.
 
-For items some ILS are short of, a planet gets a suggested number of extra supply ILS when its ships are out or
-charging half the time or more while its stock stays 80%+ full. The suggestion is its spare output divided by
-what one of its ILS ships now. Ships belong to stations, not items, so busy ships may be carrying other items.
+Each planet then gets one of these:
+
+| Status | Meaning |
+|---|---|
+| **Throughput maximized. More ILS won't help.** | Its ILS can already carry everything it can export. |
+| **OK now (x% of what its ILS can carry)... if demand grows past that, about N more ILS would let it ship all of it.** | It can make more than its ILS can carry, but demand, not its ILS, is the limit now. No +ILS yet. |
+| **Near its ILS limit (x% used). +N ILS would let it ship all of it.** | Its ILS already move 75%+ of what they can carry, and it could make more. |
+
++ILS is the gap between what it can export and what its ILS can carry, divided by what one of its ILS can carry
+(at most 20 per planet). It only shows for planets near their ILS limit, and only when more ILS would actually
+help: the item is short somewhere, or all its suppliers together already ship 75%+ of what their ILS can carry.
+If nothing is short and the others have room, a planet near its own limit is told more ILS won't help now. Revisit planets as Vein Utilization goes up: "Can export" rises, and a planet that was
+"Throughput maximized" can become one that needs more ILS.
 
 ### Route review
+
+![Route review with nearer-supplier suggestions and a route that no longer does anything (example data)](https://raw.githubusercontent.com/Buffylvr/DSPRouteOptimizer/main/docs/screenshots/route-review.png)
 
 Planets that get an item from farther away than they need to, whether or not they are short. New supply
 planets, new ILS or a mined-out supplier can leave routes pointing far away while a nearer supplier now exists.
@@ -103,6 +122,8 @@ planets, new ILS or a mined-out supplier can leave routes pointing far away whil
 
 ### ILS shortage alarm
 
+![The ILS shortage notice: the item, how often its ILS are dry, why, and the worst planet](https://raw.githubusercontent.com/Buffylvr/DSPRouteOptimizer/main/docs/screenshots/notice.png)
+
 Set at the top of the window. It shows a notice, with sound, after two game minutes in a row of either:
 - an item's ILS dry more than 5% of the time across the cluster, or
 - one planet's starved ILS of it dry 25% of the time or more.
@@ -116,7 +137,7 @@ In `BepInEx/config/buffylvr.dsp.routeoptimizer.cfg`:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `UI.WindowHotkey` | Ctrl+Shift+I | Opens and closes the window. |
+| `UI.WindowHotkey` | Left Ctrl + Left Shift + I | Opens and closes the window. |
 | `UI.Scale` | 1 | Size of the window and the notice. |
 | `ILS.Enabled` | true | Watch interstellar logistics. Reads every ILS once a game second. |
 | `ILS.WindowSeconds` | 60 | Length of one measuring window in game seconds; results and the alarm update once per window. |
@@ -126,8 +147,6 @@ In `BepInEx/config/buffylvr.dsp.routeoptimizer.cfg`:
 
 ## Notes
 
-- Saves made with the Dashboard Alarms 1.1.0 test builds (which had this window built in) load fine. Route
-  Optimizer takes over their ILS settings, and still counts routes marked "Added by Dashboard Alarms" as its own.
 - Tested on game version 0.10.35.29151.
 
 Report bugs and ideas at <https://github.com/Buffylvr/DSPRouteOptimizer/issues>.
@@ -144,8 +163,8 @@ Windows 中文字体（微软雅黑等）。
 - **短缺**：哪些物品的星际物流站会断供、断供多久、主要原因，以及每个断供星球的货物来源和最近的 5 个有库存的星球。
   勾选后点击“设置航线”即可创建普通的星球间航线（在游戏航线界面中显示，备注 “Added by Route Optimizer”）。
   如果断供星球本身有该物品的供应，可一键将断供的站设为本地接收（只修改断供的站，不修改供应站）。所有更改都会先确认，并可撤销。
-- **供应星球**：每个供应星球的站数、满度、运输船外出和充电时间占比、可产（随矿物利用提高）、产量、自用、运出，
-  以及建议增加的供应站数量（仅针对有站短缺的物品）。
+- **供应星球**：每个供应星球的站数、满度、运输船外出和充电时间占比、可运出（游戏最大产能减自用，随矿物利用提高）、实际运出，
+  以及站点运力估算。状态说明它先受哪个限制：“运力已足够运出全部产能。增加站点无济于事。”，或产能超过站点运力时需要增加多少个供应站（无论目前是否短缺）。
 - **航线检查**：列出从比必要更远的地方获取物品的星球（无论是否短缺）。更近的供应星球需有库存、有空闲运输船且尚无航线，
   并连续保持 15 个游戏分钟才会显示。“根据我当前的运输船速度给出建议（运输船引擎研究）”默认开启：开启时按你当前的运输船速度和曲速估算；
   关闭时使用在运输船引擎 84 级（运输船速度 25,500 米/秒）下按距离实测的往返时间。每次往返约 22 秒不随速度变化（停靠、起降、行星附近减速），其余部分随速度提高而缩短：从 84 级到 97 级（速度 +14%），1 光年以内的往返缩短 2%，10-15 光年缩短 5%，15 光年以上缩短 6%。
@@ -154,8 +173,7 @@ Windows 中文字体（微软雅黑等）。
 - **星际物流短缺警报**：当某物品在整个星区断供超过 5% 的时间，或单个星球的断供站超过 25% 的时间，连续两个游戏分钟时，
   显示提示并播放声音。两个阈值都可在窗口顶部修改。
 
-**与 Dashboard Alarms（仪表盘警报）配合使用：** 两个模组互不依赖，但设计为配合使用。同时安装时，本窗口会多出“仪表盘警报”标签页
-（与 Ctrl+Shift+A 相同的列表），警报列表会多出“Route Optimizer”按钮，短缺提示显示在警报横幅下方，两者外观一致。
+本模组与 Dashboard Alarms（仪表盘警报）互不依赖，但设计为配合使用。
 
 快捷键使用键盘上的物理按键，与输入法无关；可在 `BepInEx/config/buffylvr.dsp.routeoptimizer.cfg` 中修改。
 

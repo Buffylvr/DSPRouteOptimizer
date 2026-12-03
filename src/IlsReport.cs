@@ -125,6 +125,15 @@ namespace RouteOptimizer
     }
 
     /// <summary>One supplier planet for one item: what it can make, makes, uses itself and ships out.</summary>
+    public enum SupplyLimit
+    {
+        Unknown,
+        /// <summary>It can make more than its ILS can carry: more ILS would let it ship more.</summary>
+        Ils,
+        /// <summary>Its ILS can already carry everything it can make: more ILS won't help.</summary>
+        Throughput,
+    }
+
     public sealed class SupplyRow
     {
         public int PlanetId, ItemId, SupplyIls;
@@ -134,6 +143,18 @@ namespace RouteOptimizer
         public double CapacityPerMin = double.NaN;   // the game's max production (after a recount), NaN until counted
         public double ProducedPerMin = double.NaN, UsedPerMin = double.NaN, ShippedPerMin = double.NaN;
         public double PerIlsPerMin = double.NaN;     // shipped per supply ILS
+        /// <summary>Can make - uses: what the planet could send away.</summary>
+        public double ExportPerMin = double.NaN;
+        /// <summary>
+        /// Estimated most its supply ILS can move at the current distances: its own vessels not busy with other items,
+        /// full loads, the trip-time model; plus what consumers' vessels fetch now. NaN until measured.
+        /// </summary>
+        public double CarryPerMin = double.NaN;
+        public double CarryPerIlsPerMin = double.NaN;
+        public double AvgLy = double.NaN;
+        public SupplyLimit Limit;
+        /// <summary>Shipped now as a share of the lower of export and carry (0..1+).</summary>
+        public double LoadShare = double.NaN;
         public int SuggestedExtraIls;
         public string Verdict = "";
     }
