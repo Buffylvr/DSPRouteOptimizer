@@ -1,0 +1,880 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using UnityEngine;
+
+namespace RouteOptimizer
+{
+    /// <summary>
+    /// The Route Optimizer window and the ILS shortage notice, drawn with the shared game-style skin.
+    /// </summary>
+    public static class IlsWindow
+    {
+        private const int WindowId = 0x0DA5_A1A2;
+        private static Rect windowRect = new Rect(0, 0, 1080, 700);
+        private static Rect noticeRect;
+        private static bool open;
+        private static bool placed;
+        private static Vector2 itemScroll, detailScroll;
+        private static int selectedItem, selectedSupplyItem;
+        private static int tab; // 0 shortages, 1 supply, 2 dashboard alarms
+        private static Vector2 alarmScroll;
+        private static long capacityRequestedFor = -1;
+        private static int capacityRequestedItem;
+        private static Vector2 supplyItemScroll, supplyScroll;
+        private static string thresholdText, planetThresholdText;
+
+        // which supply options are ticked, per (consumer planet, item, supplier planet)
+        private static readonly Dictionary<(int, int, int), bool> ticked = new Dictionary<(int, int, int), bool>();
+        // an action waiting for confirmation
+        private static string confirmText;
+        private static Action confirmAction;
+        private static string confirmButton;
+        private static object confirmOwner;
+
+        private static GUIStyle wrap, small, title, done;
+
+        // feedback for the last change, shown at the top of the window for a while
+        private static string lastResult;
+        private static float lastResultUntil;
+
+        /// <summary>Called from the queued action (main thread) once a change has been made.</summary>
+        internal static void ShowResult(string text)
+        {
+            lastResult = text;
+            lastResultUntil = Time.realtimeSinceStartup + 15f;
+        }
+
+        public static bool Open => open;
+
+        public static void Toggle()
+        {
+            open = !open;
+            if (open && !placed)
+            {
+                windowRect.x = Mathf.Max(20, (Screen.width / Scale - windowRect.width) / 2);
+                windowRect.y = 110;
+                placed = true;
+            }
+        }
+
+        public static void Reset()
+        {
+            open = false;
+            ticked.Clear();
+            ClearConfirm();
+            selectedItem = 0;
+            thresholdText = null;
+            planetThresholdText = null;
+        }
+
+        private static float Scale => Mathf.Max(0.5f, Plugin.UiScale);
+
+        public static void AddActiveRects(List<Rect> rects)
+        {
+            if (open)
+            {
+                rects.Add(windowRect);
+            }
+            if (IlsAlarm.IsShown && noticeRect.width > 0)
+            {
+                rects.Add(noticeRect);
+            }
+        }
+
+        public static bool Typing => open && GUIUtility.keyboardControl != 0;
+
+        /// <summary>True when the mouse is over the window or the notice (keeps clicks from reaching the game).</summary>
+        public static bool MouseOverUs
+        {
+            get
+            {
+                Vector2 m = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y) / Scale;
+                return (open && windowRect.Contains(m)) || (IlsAlarm.IsShown && noticeRect.width > 0 && noticeRect.Contains(m));
+            }
+        }
+
+        private static void EnsureStyles()
+        {
+            if (wrap != null)
+            {
+                return;
+            }
+            wrap = new GUIStyle(GUI.skin.label) { wordWrap = true };
+            small = new GUIStyle(wrap) { fontSize = Mathf.Max(10, GUI.skin.label.fontSize - 1) };
+            small.normal.textColor = GameSkin.TextDim;
+            title = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, wordWrap = true };
+            title.normal.textColor = GameSkin.Accent;
+            done = new GUIStyle(wrap) { fontStyle = FontStyle.Bold };
+            done.normal.textColor = new Color(0.45f, 0.95f, 0.55f, 1f);
+        }
+
+        /// <summary>Called from Plugin.OnGUI: the shared skin and UI scale, then the notice and the window.</summary>
+        public static void DrawRoot()
+        {
+            if (GameMain.data == null || !GameMain.isRunning || UIRoot.instance == null || !UIRoot.instance.uiGame.active)
+            {
+                return;
+            }
+            GUISkin oldSkin = GUI.skin;
+            GUI.skin = GameSkin.Skin;
+            Matrix4x4 old = GUI.matrix;
+            float s = Scale;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(s, s, 1));
+            try
+            {
+                // below Dashboard Alarms' banner when it is installed and showing
+                float bannerBottom = DashboardAlarmsLink.BannerBottomPixels / s;
+                Draw(bannerBottom > 0 ? bannerBottom + 6 : 70);
+            }
+            finally
+            {
+                GUI.matrix = old;
+                GUI.skin = oldSkin;
+            }
+        }
+
+        /// <summary>GUI-space rects on screen (for the input blocker).</summary>
+        public static List<Rect> ActiveRects()
+        {
+            var rects = new List<Rect>();
+            if (GameMain.data != null && GameMain.isRunning && UIRoot.instance != null && UIRoot.instance.uiGame.active)
+            {
+                AddActiveRects(rects);
+            }
+            return rects;
+        }
+
+        private static void Draw(float noticeTop)
+        {
+            EnsureStyles();
+            DrawNotice(noticeTop);
+            if (open)
+            {
+                // wide enough for the supply table; never wider or taller than the screen, and kept on it
+                float sw = Screen.width / Scale, sh = Screen.height / Scale;
+                windowRect.width = Mathf.Min(1080, sw - 20);
+                windowRect.x = Mathf.Clamp(windowRect.x, 0, Mathf.Max(0, sw - windowRect.width));
+                windowRect.y = Mathf.Clamp(windowRect.y, 0, Mathf.Max(0, sh - 120));
+                windowRect = GUILayout.Window(WindowId, windowRect, DrawWindow, L.T("Route Optimizer", "航线优化器（Route Optimizer）"));
+            }
+        }
+
+        // ---------------------------------------------------------------- notice
+
+        private static void DrawNotice(float top)
+        {
+            if (!IlsAlarm.IsShown || IlsAlarm.Raised.Count == 0)
+            {
+                noticeRect = Rect.zero;
+                return;
+            }
+            float w = Mathf.Min(760, Screen.width / Scale - 40);
+            string text = IlsAlarm.State == AlarmState.Snoozed
+                ? L.T($"(snoozed, {Mathf.CeilToInt(IlsAlarm.SnoozeSecondsLeft / 60f)} min left)  ILS shortage: {Summary()}", $"（已暂停，剩余 {Mathf.CeilToInt(IlsAlarm.SnoozeSecondsLeft / 60f)} 分钟）  星际物流短缺：{Summary()}")
+                : L.T($"ILS shortage: {Summary()}", $"星际物流短缺：{Summary()}");
+            GUIStyle button = GUI.skin.button;
+            string snooze = IlsAlarm.State == AlarmState.Snoozed ? L.T("Unsnooze", "取消暂停") : L.T($"Snooze {IlsAlarm.SnoozeMinutes:0.#} min", $"暂停 {IlsAlarm.SnoozeMinutes:0.#} 分钟");
+            string openAdvisor = L.T("Open Route Optimizer", "打开航线优化器");
+            float buttonsW = ButtonW(openAdvisor) + ButtonW(snooze) + 20;
+            GUIStyle line = IlsAlarm.State == AlarmState.Snoozed ? GameSkin.BannerSnoozed : GameSkin.BannerLine;
+            float textH = line.CalcHeight(new GUIContent(text), w - 16 - buttonsW);
+            float h = Mathf.Max(textH, button.CalcHeight(new GUIContent("x"), 80)) + 16;
+            noticeRect = new Rect((Screen.width / Scale - w) / 2, top, w, h);
+
+            // the shared alert panel: the same look as Dashboard Alarms' banner
+            GameSkin.DrawBannerPanel(noticeRect, IlsAlarm.State == AlarmState.Alarming);
+            GUILayout.BeginArea(new Rect(noticeRect.x + 8, noticeRect.y + 8, w - 16, h));
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(text, line, GUILayout.Width(w - 16 - buttonsW));
+            if (GUILayout.Button(openAdvisor, GUILayout.Width(ButtonW(openAdvisor))))
+            {
+                if (!open) Toggle();
+                selectedItem = IlsAlarm.Raised[0].ItemId;
+            }
+            if (GUILayout.Button(snooze, GUILayout.Width(ButtonW(snooze))))
+            {
+                if (IlsAlarm.State == AlarmState.Snoozed) IlsAlarm.Unsnooze(); else IlsAlarm.Snooze();
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.EndArea();
+        }
+
+        private static string Summary()
+        {
+            var parts = IlsAlarm.Raised.Take(3).Select(s =>
+            {
+                string text = string.Format(CultureInfo.InvariantCulture, L.T("{0} dry {1:0}% of the time ({2} ILS, {3})", "{0} {1:0}% 的时间断供（{2} 个星际物流站，{3}）"), s.Name, s.DryPct, s.SlotsDry10, DryCauses.Label(s.MainCause));
+                if (IlsAlarm.WorstPlanet.TryGetValue(s.ItemId, out PlanetAdvice p))
+                {
+                    text += string.Format(CultureInfo.InvariantCulture, L.T(", worst {0} {1:0}%", "，最严重 {0} {1:0}%"), IlsCensus.PlanetName(p.PlanetId), p.DryPct);
+                }
+                return text;
+            }).ToList();
+            if (IlsAlarm.Raised.Count > 3)
+            {
+                parts.Add(L.T($"{IlsAlarm.Raised.Count - 3} more", $"另有 {IlsAlarm.Raised.Count - 3} 项"));
+            }
+            return string.Join("; ", parts);
+        }
+
+        private static float ButtonW(string text) => GUI.skin.button.CalcSize(new GUIContent(text)).x + 12;
+
+        // ---------------------------------------------------------------- window
+
+        private static void DrawWindow(int id)
+        {
+            IlsReport report = IlsCensus.Latest;
+            DrawSettings(report);
+            if (lastResult != null && Time.realtimeSinceStartup < lastResultUntil)
+            {
+                GUILayout.Label("✓ " + lastResult, done);
+            }
+            GUILayout.Space(4);
+            GUILayout.BeginHorizontal();
+            string shortTab = L.T("Shortages", "短缺"), supplyTab = L.T("Supply planets", "供应星球");
+            if (GUILayout.Button(shortTab, tab == 0 ? GameSkin.SelectedButton : GUI.skin.button, GUILayout.Width(ButtonW(shortTab) + 20))) { tab = 0; ClearConfirm(); }
+            if (GUILayout.Button(supplyTab, tab == 1 ? GameSkin.SelectedButton : GUI.skin.button, GUILayout.Width(ButtonW(supplyTab) + 20))) { tab = 1; ClearConfirm(); }
+            int readyRoutes = report == null ? 0 : report.RouteSuggestions.Count(s => s.Ready) + report.StaleRoutes.Count(s => s.Ready);
+            string routeTab = readyRoutes > 0 ? L.T($"Route review ({readyRoutes})", $"航线检查（{readyRoutes}）") : L.T("Route review", "航线检查");
+            if (GUILayout.Button(routeTab, tab == 3 ? GameSkin.SelectedButton : GUI.skin.button, GUILayout.Width(ButtonW(routeTab) + 20))) { tab = 3; ClearConfirm(); }
+            if (DashboardAlarmsLink.Present)
+            {
+                string alarmsTab = L.T($"Dashboard alarms ({DashboardAlarmsLink.AlarmCount})", $"仪表盘警报（{DashboardAlarmsLink.AlarmCount}）");
+                if (GUILayout.Button(alarmsTab, tab == 2 ? GameSkin.SelectedButton : GUI.skin.button, GUILayout.Width(ButtonW(alarmsTab) + 20))) { tab = 2; ClearConfirm(); }
+            }
+            else if (tab == 2)
+            {
+                tab = 0;
+            }
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+            GUILayout.Space(4);
+
+            if (tab == 2)
+            {
+                GUILayout.Label(L.T("Alarms from the Dashboard Alarms mod, set up from Dashboard charts (chart menu > \"Add alarm...\"). Tick to turn one on or off; Edit opens its settings. The same list is on Ctrl+Shift+A.", "来自 Route Optimizer 模组的警报，从仪表盘图表设置（图表菜单 > “添加警报……”）。勾选可开启或关闭；“编辑”打开其设置。同一列表也可用 Ctrl+Shift+A 打开。"), small);
+                alarmScroll = DashboardAlarmsLink.DrawAlarmRows(alarmScroll, 540);
+            }
+            else if (report == null)
+            {
+                GUILayout.Label(L.T("Measuring... the first results come after one game minute of running (not paused).", "测量中……游戏运行（未暂停）一分钟后给出首个结果。"), wrap);
+            }
+            else if (tab == 3)
+            {
+                DrawRouteReview(report);
+            }
+            else if (tab == 1)
+            {
+                GUILayout.BeginHorizontal();
+                DrawSupplyItemList(report);
+                GUILayout.Space(8);
+                DrawSupplyTable(report);
+                GUILayout.EndHorizontal();
+            }
+            else
+            {
+                GUILayout.BeginHorizontal();
+                DrawItemList(report);
+                GUILayout.Space(8);
+                DrawDetails(report);
+                GUILayout.EndHorizontal();
+            }
+
+            GUILayout.Space(6);
+            DrawFooter();
+            GUI.DragWindow();
+        }
+
+        private static void DrawSettings(IlsReport report)
+        {
+            GUILayout.BeginHorizontal();
+            bool en = GameSkin.Toggle(IlsAlarm.Enabled, L.T("Alarm when an item's ILS are dry more than", "当物品的星际物流站断供超过"), GUILayout.ExpandWidth(false));
+            if (en != IlsAlarm.Enabled)
+            {
+                IlsAlarm.Enabled = en;
+                IlsAlarm.ResetRuntime();
+            }
+            if (thresholdText == null)
+            {
+                thresholdText = IlsAlarm.ThresholdPct.ToString("0.#", CultureInfo.InvariantCulture);
+            }
+            string t = GUILayout.TextField(thresholdText, GUILayout.Width(44));
+            if (t != thresholdText)
+            {
+                thresholdText = t;
+                if (Util.TryParse(t, out double v) && v > 0 && v <= 100)
+                {
+                    IlsAlarm.ThresholdPct = v;
+                }
+            }
+            GUILayout.Label(L.T("% of the time, or one planet's more than", "% 的时间，或单个星球超过"), GUILayout.ExpandWidth(false));
+            if (planetThresholdText == null)
+            {
+                planetThresholdText = IlsAlarm.PlanetThresholdPct.ToString("0.#", CultureInfo.InvariantCulture);
+            }
+            string pt = GUILayout.TextField(planetThresholdText, GUILayout.Width(44));
+            if (pt != planetThresholdText)
+            {
+                planetThresholdText = pt;
+                if (Util.TryParse(pt, out double pv) && pv > 0 && pv <= 100)
+                {
+                    IlsAlarm.PlanetThresholdPct = pv;
+                }
+            }
+            GUILayout.Label(L.T("%", "% 时报警"), GUILayout.ExpandWidth(false));
+            GUILayout.Space(12);
+            bool snd = GameSkin.Toggle(IlsAlarm.PlaySound, L.T("Sound", "声音"), GUILayout.ExpandWidth(false));
+            if (snd != IlsAlarm.PlaySound)
+            {
+                IlsAlarm.PlaySound = snd;
+            }
+            GUILayout.FlexibleSpace();
+            if (report != null)
+            {
+                float age = (GameMain.gameTick - report.Tick) / 60f;
+                GUILayout.Label(L.T($"updated {age:0} s ago", $"{age:0} 秒前更新"), small, GUILayout.ExpandWidth(false));
+            }
+            GUILayout.EndHorizontal();
+        }
+
+        private static void DrawItemList(IlsReport report)
+        {
+            GUILayout.BeginVertical(GUILayout.Width(250));
+            GUILayout.Label(L.T("Short items (last game minute)", "短缺物品（最近一游戏分钟）"), GameSkin.Header);
+            itemScroll = GUILayout.BeginScrollView(itemScroll, GUILayout.Height(470));
+            if (report.Shortages.Count == 0)
+            {
+                GUILayout.Label(L.T("No ILS demand slot ran dry more than 1% of the time. Nothing is short.", "没有星际物流站需求栏位断供超过 1% 的时间。没有短缺。"), wrap);
+            }
+            foreach (ItemShortage s in report.Shortages)
+            {
+                bool sel = s.ItemId == selectedItem;
+                bool ignored = IlsAlarm.IgnoredItems.Contains(s.ItemId);
+                string label = string.Format(CultureInfo.InvariantCulture, L.T("{0}\n  dry {1:0.#}% · {2}/{3} ILS · {4}{5}", "{0}\n  断供 {1:0.#}% · {2}/{3} 站 · {4}{5}"),
+                    s.Name, s.DryPct, s.SlotsDry10, s.DemandSlots, DryCauses.Label(s.MainCause), ignored ? L.T(" · ignored", " · 已忽略") : "");
+                if (GUILayout.Button(label, sel ? GameSkin.SelectedButton : GUI.skin.button))
+                {
+                    selectedItem = s.ItemId;
+                    ClearConfirm();
+                }
+            }
+            GUILayout.EndScrollView();
+            GUILayout.EndVertical();
+        }
+
+        private static void DrawDetails(IlsReport report)
+        {
+            GUILayout.BeginVertical();
+            ItemShortage item = report.Shortages.FirstOrDefault(s => s.ItemId == selectedItem);
+            if (item == null && report.Shortages.Count > 0)
+            {
+                item = report.Shortages[0];
+                selectedItem = item.ItemId;
+            }
+            detailScroll = GUILayout.BeginScrollView(detailScroll, GUILayout.Height(490));
+            if (item == null)
+            {
+                GUILayout.Label(L.T("Select an item on the left.", "请在左侧选择物品。"), wrap);
+            }
+            else
+            {
+                DrawItem(report, item);
+            }
+            GUILayout.EndScrollView();
+            GUILayout.EndVertical();
+        }
+
+        private static void DrawItem(IlsReport report, ItemShortage item)
+        {
+            GUILayout.Label(item.Name, GameSkin.Header);
+            GUILayout.Label(string.Format(CultureInfo.InvariantCulture,
+                L.T("Dry {0:0.#}% of the time; {1} of {2} demand ILS dry 10%+. Produced {3}/min, used {4}/min. Supply ILS {5:0}% full ({6}/{7} can ship now).", "{0:0.#}% 的时间断供；{2} 个需求站中有 {1} 个断供 10% 以上。产量 {3}/分钟，消耗 {4}/分钟。供应站 {5:0}% 满（{6}/{7} 个现在可发货）。"),
+                item.DryPct, item.SlotsDry10, item.DemandSlots, Num(item.ProducedPerMin), Num(item.ConsumedPerMin),
+                item.SupplyFillPct, item.SupplyShippable, item.SupplyStations), wrap);
+            GUILayout.Label(L.T("Mostly: ", "主要原因：") + DryCauses.Explain(item.MainCause), wrap);
+            bool ignored = IlsAlarm.IgnoredItems.Contains(item.ItemId);
+            bool ig = GameSkin.Toggle(ignored, L.T("Don't alarm for this item", "不对此物品报警"), GUILayout.ExpandWidth(false));
+            if (ig != ignored)
+            {
+                if (ig) IlsAlarm.IgnoredItems.Add(item.ItemId); else IlsAlarm.IgnoredItems.Remove(item.ItemId);
+            }
+
+            if (report.Suppliers.TryGetValue(item.ItemId, out SupplierAdvice sup))
+            {
+                GUILayout.Space(6);
+                GUILayout.Label(L.T("Supply side", "供应方"), title);
+                var saturated = sup.Planets.Where(p => p.Saturated).ToList();
+                int idle = sup.Planets.Count(p => p.AllShipsOutPct < 50);
+                if (saturated.Count > 0)
+                {
+                    GUILayout.Label(L.T("Short of shipping capacity (ships all out half the time or more while stock stays 80%+ full): ", "运力不足（至少一半时间运输船全部外出，而库存保持 80% 以上）：")
+                        + string.Join(L.T(", ", "，"), saturated.Take(8).Select(p => string.Format(CultureInfo.InvariantCulture, L.T("{0} ({1} ILS, {2:0}% full, ships all out {3:0}%)", "{0}（{1} 个站，{2:0}% 满，运输船全部外出 {3:0}%）"),
+                            IlsCensus.PlanetName(p.PlanetId), p.Stations, p.FillPct, p.AllShipsOutPct)))
+                        + L.T($". More {item.Name} supply ILS there would ship more. {idle}/{sup.Planets.Count} supplier planets still have idle ships.", $"。在那里增加 {item.Name} 供应站可以运出更多。{idle}/{sup.Planets.Count} 个供应星球仍有空闲运输船。"), wrap);
+                }
+                else
+                {
+                    GUILayout.Label(L.T($"No supplier planet is short of ships ({idle}/{sup.Planets.Count} have idle ships most of the time): the number of supply ILS is not the limit.", $"没有供应星球缺少运输船（{idle}/{sup.Planets.Count} 个大部分时间有空闲运输船）：供应站数量不是瓶颈。"), wrap);
+                }
+                if (GUILayout.Button(L.T($"Show {item.Name} supply planets", $"查看 {item.Name} 供应星球"), GUILayout.ExpandWidth(false)))
+                {
+                    tab = 1;
+                    selectedSupplyItem = item.ItemId;
+                }
+                if (sup.MostlyTripTooLong)
+                {
+                    GUILayout.Label(L.T($"Most starved {item.Name} ILS already have their full limit on the way, so getting it from closer (routes, local supply) helps more than extra supply ILS.", $"大多数断供的 {item.Name} 站已有满额货物在途，因此从更近处获取（航线、本地供应）比增加供应站更有效。"), small);
+                }
+            }
+
+            var planets = report.Planets.Where(p => p.ItemId == item.ItemId).ToList();
+            GUILayout.Space(6);
+            GUILayout.Label(L.T($"Starved planets ({planets.Count})", $"断供星球（{planets.Count}）"), title);
+            if (planets.Count == 0)
+            {
+                GUILayout.Label(L.T("No single ILS was dry 10% of the time or more.", "没有任何星际物流站断供达到 10% 的时间。"), wrap);
+            }
+            foreach (PlanetAdvice p in planets)
+            {
+                DrawPlanet(p, item);
+                GUILayout.Space(8);
+            }
+        }
+
+        private static void DrawPlanet(PlanetAdvice p, ItemShortage item)
+        {
+            string planet = IlsCensus.PlanetName(p.PlanetId);
+            GUILayout.Label(string.Format(CultureInfo.InvariantCulture, L.T("{0}: {1} ILS dry {2:0}% of the time ({3})", "{0}：{1} 个站 {2:0}% 的时间断供（{3}）"), planet, p.StarvedSlots, p.DryPct, DryCauses.Label(p.MainCause)), GameSkin.Header);
+            if (p.Sources.Count > 0)
+            {
+                GUILayout.Label(string.Format(CultureInfo.InvariantCulture, L.T("Now comes from {0} (average {1:0.0} LY).", "目前来自 {0}（平均 {1:0.0} 光年）。"),
+                    string.Join(L.T(", ", "，"), p.Sources.Select(s => string.Format(CultureInfo.InvariantCulture, L.T("{0} {1:0.0} LY {2:0}%", "{0} {1:0.0} 光年 {2:0}%"), IlsCensus.PlanetName(s.PlanetId), s.Ly, s.SharePct))), p.AvgLy), small);
+            }
+            else
+            {
+                GUILayout.Label(L.T("No shipments on the way were seen.", "未发现在途货物。"), small);
+            }
+
+            // Same-planet supply first: no interstellar trip at all.
+            if (p.Local != null && p.Local.NotLocalDemand.Count > 0)
+            {
+                LocalAdvice l = p.Local;
+                GUILayout.Label(L.T($"This planet has its own {item.Name}: {l.Suppliers} local suppliers ({l.Miners} advanced miners), {l.Stock:N0} in stock. "
+                    + $"{l.NotLocalDemand.Count} of the starved ILS don't receive it locally.",
+                    $"本星球自有 {item.Name}：{l.Suppliers} 个本地供应者（{l.Miners} 台大型采矿机），库存 {l.Stock:N0}。断供的站中有 {l.NotLocalDemand.Count} 个未设置本地接收。"), wrap);
+                if (l.WithoutDrones > 0)
+                {
+                    GUILayout.Label(L.T($"{l.WithoutDrones} of them have no drones; they need drones to fetch locally.", $"其中 {l.WithoutDrones} 个没有物流运输机；本地取货需要运输机。"), small);
+                }
+                string btn = L.T($"Set these {l.NotLocalDemand.Count} ILS to local receive", $"将这 {l.NotLocalDemand.Count} 个站设为本地接收");
+                if (ConfirmButton(btn, $"local:{p.PlanetId}:{p.ItemId}",
+                        L.T($"Set the {item.Name} slot of {l.NotLocalDemand.Count} starved ILS on {planet} to local Demand? Their remote Demand, item and limit stay the same. "
+                        + $"Only these starved ILS change, not the supply ILS. They will share the planet's local {item.Name} with the stations already taking it, "
+                        + "so less may be left to export. You can undo this below.",
+                        $"将 {planet} 上 {l.NotLocalDemand.Count} 个断供站的 {item.Name} 栏位设为本地需求？其星际需求、物品和上限保持不变。只修改这些断供站，不修改供应站。"
+                        + $"它们将与已在接收的站共享本星球的 {item.Name}，可供出口的量可能减少。可在下方撤销。"),
+                        L.T("Set to local receive", "设为本地接收"),
+                        () =>
+                        {
+                            var slots = l.NotLocalDemand.ToList();
+                            IlsActions.Queue(() =>
+                            {
+                                int n = IlsActions.SetLocalDemand(slots);
+                                // show it at once; the next report (within a game minute) re-measures everything
+                                l.NotLocalDemand.Clear();
+                                l.AlreadyLocal += n;
+                                ShowResult(L.T($"{n} ILS on {planet} set to receive {item.Name} locally.", $"{planet} 上 {n} 个站已设为本地接收 {item.Name}。"));
+                            });
+                        }))
+                {
+                }
+            }
+
+            if (p.Local != null && p.Local.AlreadyLocal > 0)
+            {
+                LocalAdvice l = p.Local;
+                GUILayout.Label(L.T($"{l.AlreadyLocal} of the starved ILS already receive {item.Name} locally from {l.Suppliers} local suppliers "
+                    + $"({l.Miners} advanced miners, {l.Stock:N0} in stock), and still run dry: local supply isn't keeping up for them. "
+                    + "Routes to nearby planets add to it.",
+                    $"断供的站中有 {l.AlreadyLocal} 个已从 {l.Suppliers} 个本地供应者（{l.Miners} 台大型采矿机，库存 {l.Stock:N0}）本地接收 {item.Name}，但仍断供：本地供应跟不上。到附近星球的航线可以补充。"), small);
+            }
+
+            if (p.Options.Count == 0)
+            {
+                GUILayout.Label(L.T($"No other planet has {item.Name} in stock to route from.", $"没有其他星球有 {item.Name} 库存可设航线。"), small);
+                return;
+            }
+            GUILayout.Label(L.T($"Nearest {item.Name} supply, closest first (tick the ones to route):", $"最近的 {item.Name} 供应，由近到远（勾选要设航线的）："), small);
+            var chosen = new List<int>();
+            foreach (SupplyOption o in p.Options)
+            {
+                var key = (p.PlanetId, p.ItemId, o.PlanetId);
+                if (!ticked.TryGetValue(key, out bool on))
+                {
+                    on = o.Closer && !o.RouteSet;
+                    ticked[key] = on;
+                }
+                string label = string.Format(CultureInfo.InvariantCulture, L.T("{0} {1:0.0} LY ({2} ILS, {3:0}% full){4}{5}", "{0} {1:0.0} 光年（{2} 个站，{3:0}% 满）{4}{5}"),
+                    IlsCensus.PlanetName(o.PlanetId), o.Ly, o.Stations, o.FillPct,
+                    o.RouteSet ? L.T(" - route already set", " - 已有航线") : "", o.Closer ? "" : L.T(" - not closer than now", " - 不比现在更近"));
+                if (o.RouteSet)
+                {
+                    GUILayout.Label("  ✓ " + label, small);
+                    continue;
+                }
+                bool nv = GameSkin.Toggle(on, label, GUILayout.ExpandWidth(false));
+                if (nv != on)
+                {
+                    ticked[key] = nv;
+                }
+                if (nv)
+                {
+                    chosen.Add(o.PlanetId);
+                }
+            }
+            if (p.NotPrioritize > 0)
+            {
+                GUILayout.Label(L.T($"{p.NotPrioritize} of the starved ILS are not on route priority \"Prioritize\"; routes are ignored for them until it is set.", $"断供的站中有 {p.NotPrioritize} 个航线优先级不是“优先”；在设置之前航线对它们无效。"), small);
+            }
+            if (chosen.Count > 0)
+            {
+                string names = string.Join(L.T(", ", "，"), chosen.Select(IlsCensus.PlanetName));
+                ConfirmButton(L.T($"Set up {chosen.Count} {item.Name} route{(chosen.Count == 1 ? "" : "s")}", $"设置 {chosen.Count} 条 {item.Name} 航线"), $"routes:{p.PlanetId}:{p.ItemId}",
+                    L.T($"Create {item.Name} routes between {planet} and {names}? They appear in the game's route screen with the comment \"{IlsActions.RouteComment}\" "
+                    + "and can be removed there or with \"Remove routes added by Route Optimizer\" below.",
+                    $"在 {planet} 与 {names} 之间创建 {item.Name} 航线？它们会出现在游戏的航线界面中，备注为“{IlsActions.RouteComment}”，可在那里删除，或用下方的“移除 Route Optimizer 添加的航线”删除。"),
+                    L.T("Create routes", "创建航线"),
+                    () =>
+                    {
+                        var list = chosen.ToList();
+                        int consumer = p.PlanetId, it = p.ItemId;
+                        IlsActions.Queue(() =>
+                        {
+                            int n = IlsActions.AddRoutes(consumer, list, it);
+                            // mark them set right away, so the button doesn't stay up until the next report
+                            foreach (SupplyOption o in p.Options)
+                            {
+                                if (list.Contains(o.PlanetId)) o.RouteSet = true;
+                            }
+                            ShowResult(n > 0
+                                ? L.T($"{n} {item.Name} route{(n == 1 ? "" : "s")} set up for {planet}: {string.Join(", ", list.Select(IlsCensus.PlanetName))}. They show in the game's route screen.",
+                                    $"已为 {planet} 设置 {n} 条 {item.Name} 航线：{string.Join("，", list.Select(IlsCensus.PlanetName))}。可在游戏的航线界面中查看。")
+                                : L.T($"Those {item.Name} routes for {planet} already existed.", $"{planet} 的这些 {item.Name} 航线已存在。"));
+                        });
+                    });
+            }
+        }
+
+        // ---------------------------------------------------------------- route review tab
+
+        private static Vector2 routeScroll;
+
+        private static void DrawRouteReview(IlsReport report)
+        {
+            GUILayout.Label(L.T(
+                $"Planets that get an item from farther away than they need to, short or not. A nearer planet with stock, spare ships (out or charging under half the time) and no route yet must hold for {IlsCensus.RouteReviewHoldWindows} game minutes in a row before it shows. "
+                + "\"Add route\" adds the nearer supplier. \"Replace\" also switches off (doesn't delete) this planet's routes for the item to farther suppliers, because the game shares trips between all routed suppliers. Ship and warp estimates come from round-trip times measured by distance at Logistics Carrier Engine level 84 (vessel speed 25,500 m/s).",
+                $"列出从比必要更远的地方获取物品的星球（无论是否短缺）。更近的星球需有库存、有空闲运输船（外出或充电不到一半时间）且尚无航线，并连续保持 {IlsCensus.RouteReviewHoldWindows} 个游戏分钟才会显示。"
+                + "“添加航线”添加更近的供应方。“替换”还会关闭（不删除）该星球此物品到更远供应方的航线，因为游戏会在所有有航线的供应方之间轮流派船。运输船与曲速估算基于在运输船引擎（Logistics Carrier Engine）84 级（运输船速度 25,500 米/秒）下按距离实测的往返时间。"), small);
+            GUILayout.BeginHorizontal();
+            bool cur = GameSkin.Toggle(IlsCensus.UseCurrentVesselSpeed, L.T("Make suggestions based on my current vessel speed (Logistics Carrier Engine research)", "根据我当前的运输船速度给出建议（运输船引擎研究）"), GUILayout.ExpandWidth(false));
+            if (cur != IlsCensus.UseCurrentVesselSpeed)
+            {
+                Plugin.SetUseCurrentVesselSpeed(cur);
+            }
+            GUILayout.Space(10);
+            GameHistoryData h = GameMain.history;
+            GUILayout.Label(cur && h != null
+                ? string.Format(CultureInfo.InvariantCulture, L.T("now: vessel {0:#,0} m/s, warp {1:#,0} m/s; 10 LY round trip about {2:0} s", "当前：运输船 {0:#,0} 米/秒，曲速 {1:#,0} 米/秒；10 光年往返约 {2:0} 秒"),
+                    h.logisticShipSailSpeedModified, h.logisticShipWarpSpeedModified, IlsCensus.RoundTripSeconds(10))
+                : string.Format(CultureInfo.InvariantCulture, L.T("using level 84: 10 LY round trip about {0:0} s", "使用 84 级：10 光年往返约 {0:0} 秒"), IlsCensus.RoundTripSeconds(10, IlsCensus.RefSailSpeed, IlsCensus.RefWarpSpeed)), small, GUILayout.ExpandWidth(false));
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+            routeScroll = GUILayout.BeginScrollView(routeScroll, GUILayout.Height(445));
+            var ready = report.RouteSuggestions.Where(s => s.Ready).ToList();
+            int watching = report.RouteSuggestions.Count - ready.Count;
+            GUILayout.Label(L.T($"Shorter routes ({ready.Count})", $"更短的航线（{ready.Count}）"), title);
+            if (ready.Count == 0)
+            {
+                GUILayout.Label(L.T("None right now.", "目前没有。"), wrap);
+            }
+            foreach (RouteSuggestion s in ready.Take(40))
+            {
+                DrawSuggestion(s);
+                GUILayout.Space(8);
+            }
+            if (watching > 0)
+            {
+                GUILayout.Label(L.T($"{watching} more being watched (shown once they hold {IlsCensus.RouteReviewHoldWindows} minutes in a row).",
+                    $"另有 {watching} 条正在观察（连续保持 {IlsCensus.RouteReviewHoldWindows} 分钟后显示）。"), small);
+            }
+
+            var stale = report.StaleRoutes.Where(s => s.Ready).ToList();
+            GUILayout.Space(6);
+            GUILayout.Label(L.T($"Routes that no longer do anything ({stale.Count})", $"已失效的航线（{stale.Count}）"), title);
+            if (stale.Count == 0)
+            {
+                GUILayout.Label(L.T("None.", "没有。"), wrap);
+            }
+            foreach (StaleRoute r in stale.Take(40))
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label($"{IlsCensus.PlanetName(r.AstroA)} <-> {IlsCensus.PlanetName(r.AstroB)}, {IlsCensus.ItemName(r.ItemId)}: {r.Reason}"
+                    + (r.Ours ? L.T(" (added by Route Optimizer)", "（由 Route Optimizer 添加）") : ""), wrap);
+                if (GUILayout.Button(L.T("Switch off", "关闭"), GUILayout.ExpandWidth(false)))
+                {
+                    var route = (r.AstroA, r.AstroB, r.ItemId);
+                    IlsActions.Queue(() =>
+                    {
+                        int n = IlsActions.DisableRoutes(new[] { route });
+                        report.StaleRoutes.Remove(r);
+                        ShowResult(L.T($"Switched off {n} route (not deleted). Switch it back on below.", $"已关闭 {n} 条航线（未删除）。可在下方重新开启。"));
+                    });
+                }
+                GUILayout.EndHorizontal();
+            }
+            GUILayout.EndScrollView();
+            if (IlsActions.Dismissed.Count > 0 && GUILayout.Button(L.T($"Show dismissed suggestions again ({IlsActions.Dismissed.Count})", $"重新显示已忽略的建议（{IlsActions.Dismissed.Count}）"), GUILayout.ExpandWidth(false)))
+            {
+                IlsActions.Queue(() => IlsActions.Dismissed.Clear());
+            }
+        }
+
+        private static void DrawSuggestion(RouteSuggestion s)
+        {
+            string planet = IlsCensus.PlanetName(s.ConsumerPlanet), item = IlsCensus.ItemName(s.ItemId), cand = IlsCensus.PlanetName(s.Candidate);
+            GUILayout.Label($"{planet}: {item}", GameSkin.Header);
+            GUILayout.Label(L.T("Now from ", "目前来自 ") + string.Join(L.T(", ", "，"), s.Sources.Select(x => string.Format(CultureInfo.InvariantCulture, L.T("{0} {1:0.0} LY {2:0}%", "{0} {1:0.0} 光年 {2:0}%"), IlsCensus.PlanetName(x.PlanetId), x.Ly, x.SharePct)))
+                + string.Format(CultureInfo.InvariantCulture, L.T(" (average {0:0.0} LY).", "（平均 {0:0.0} 光年）。"), s.CurrentLy), small);
+            GUILayout.Label(string.Format(CultureInfo.InvariantCulture,
+                L.T("Nearer: {0}, {1:0.0} LY ({2} ILS, {3:0}% full, ships out or charging {4:0}% of the time){5}.", "更近：{0}，{1:0.0} 光年（{2} 个站，{3:0}% 满，运输船外出或充电 {4:0}% 的时间）{5}。"),
+                cand, s.CandidateLy, s.CandidateStations, s.CandidateFillPct, s.CandidateBusyPct,
+                s.CandidateSameStar && s.CurrentMostlyOtherStars ? L.T(", in the same star system", "，位于同一星系") : ""), wrap);
+            double shorter = 100 * (1 - IlsCensus.RoundTripSeconds(s.CandidateLy) / IlsCensus.RoundTripSeconds(s.CurrentLy));
+            GUILayout.Label(string.Format(CultureInfo.InvariantCulture,
+                L.T("If all of it came from there: round trips about {0:0}% shorter, about {1:0.0} of the {2:0.0} ships on the way freed{3}.", "如果全部从那里获取：往返时间约缩短 {0:0}%，在途的 {2:0.0} 艘运输船中约 {1:0.0} 艘被释放{3}。"),
+                shorter, s.ShipsFreed, s.ShipsInFlight,
+                s.WarpersPerHour >= 1 ? string.Format(CultureInfo.InvariantCulture, L.T(", about {0:0} fewer warp trips an hour", "，每小时约少 {0:0} 次曲速航行"), s.WarpersPerHour) : ""), small);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(L.T("Add route", "添加航线"), GUILayout.ExpandWidth(false)))
+            {
+                IlsActions.Queue(() =>
+                {
+                    int n = IlsActions.AddRoutes(s.ConsumerPlanet, new[] { s.Candidate }, s.ItemId);
+                    IlsCensus.Latest?.RouteSuggestions.Remove(s);
+                    ShowResult(L.T($"{item} route {planet} <-> {cand} set up{(n == 0 ? " (it already existed)" : "")}. Give it about 10 minutes to take over.",
+                        $"已设置 {item} 航线 {planet} <-> {cand}{(n == 0 ? "（已存在）" : "")}。约 10 分钟后生效。"));
+                });
+            }
+            if (s.FartherRoutes.Count > 0)
+            {
+                string farther = string.Join(L.T(", ", "，"), s.FartherRoutes.Select(IlsCensus.PlanetName));
+                ConfirmButton(L.T($"Replace ({s.FartherRoutes.Count} farther route{(s.FartherRoutes.Count == 1 ? "" : "s")})", $"替换（{s.FartherRoutes.Count} 条更远的航线）"), $"replace:{s.ConsumerPlanet}:{s.ItemId}",
+                    L.T($"Add a {item} route {planet} <-> {cand} and switch off (not delete) {planet}'s {item} routes to {farther}? Those suppliers can still ship when nothing nearer can. Switch them back on with the button at the bottom.",
+                        $"添加 {item} 航线 {planet} <-> {cand}，并关闭（不删除）{planet} 到 {farther} 的 {item} 航线？在更近的供应方无法发货时，这些供应方仍可发货。可用底部按钮重新开启。"),
+                    L.T("Replace", "替换"),
+                    () =>
+                    {
+                        var far = s.FartherRoutes.ToList();
+                        IlsActions.Queue(() =>
+                        {
+                            int off = IlsActions.ReplaceRoutes(s.ConsumerPlanet, s.Candidate, s.ItemId, far);
+                            IlsCensus.Latest?.RouteSuggestions.Remove(s);
+                            ShowResult(L.T($"{item} route {planet} <-> {cand} set up and {off} farther route{(off == 1 ? "" : "s")} switched off.", $"已设置 {item} 航线 {planet} <-> {cand}，并关闭 {off} 条更远的航线。"));
+                        });
+                    });
+            }
+            if (GUILayout.Button(L.T("Dismiss", "忽略"), GUILayout.ExpandWidth(false)))
+            {
+                IlsActions.Queue(() =>
+                {
+                    IlsActions.Dismissed.Add(IlsActions.DismissKey(s.ConsumerPlanet, s.ItemId, s.Candidate));
+                    IlsCensus.Latest?.RouteSuggestions.Remove(s);
+                    ShowResult(L.T($"Won't suggest {cand} for {planet}'s {item} again (saved with the game).", $"不再为 {planet} 的 {item} 建议 {cand}（随存档保存）。"));
+                });
+            }
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+        }
+
+        // ---------------------------------------------------------------- supply tab
+
+        private static int SuggestedTotal(List<SupplyRow> rows) => rows.Sum(r => r.SuggestedExtraIls);
+
+        private static void DrawSupplyItemList(IlsReport report)
+        {
+            GUILayout.BeginVertical(GUILayout.Width(210));
+            GUILayout.Label(L.T("Items shipped by ILS", "星际物流运输的物品"), GameSkin.Header);
+            supplyItemScroll = GUILayout.BeginScrollView(supplyItemScroll, GUILayout.Height(520));
+            var items = report.Supply
+                .OrderByDescending(kv => SuggestedTotal(kv.Value))
+                .ThenByDescending(kv => report.Shortages.Any(x => x.ItemId == kv.Key))
+                .ThenByDescending(kv => kv.Value.Sum(r => double.IsNaN(r.ShippedPerMin) ? 0 : r.ShippedPerMin))
+                .ToList();
+            foreach (var kv in items)
+            {
+                int extra = SuggestedTotal(kv.Value);
+                bool sel = kv.Key == selectedSupplyItem;
+                string label = IlsCensus.ItemName(kv.Key) + L.T($"\n  {kv.Value.Count} planets", $"\n  {kv.Value.Count} 个星球") + (extra > 0 ? L.T($" · +{extra} ILS suggested", $" · 建议 +{extra} 个站") : "");
+                if (GUILayout.Button(label, sel ? GameSkin.SelectedButton : GUI.skin.button))
+                {
+                    selectedSupplyItem = kv.Key;
+                }
+            }
+            GUILayout.EndScrollView();
+            GUILayout.EndVertical();
+            if (!report.Supply.ContainsKey(selectedSupplyItem) && items.Count > 0)
+            {
+                selectedSupplyItem = items[0].Key;
+            }
+        }
+
+        private static void DrawSupplyTable(IlsReport report)
+        {
+            GUILayout.BeginVertical();
+            if (!report.Supply.TryGetValue(selectedSupplyItem, out List<SupplyRow> rows))
+            {
+                GUILayout.Label(L.T("No item is shipped by ILS yet.", "还没有物品通过星际物流运输。"), wrap);
+                GUILayout.EndVertical();
+                return;
+            }
+            // Ask the game to count max production for these planets once per report, so the next report has it.
+            if (capacityRequestedFor != report.Tick || capacityRequestedItem != selectedSupplyItem)
+            {
+                capacityRequestedFor = report.Tick;
+                capacityRequestedItem = selectedSupplyItem;
+                IlsCensus.RequestCapacity(rows.Select(r => r.PlanetId));
+            }
+            string name = IlsCensus.ItemName(selectedSupplyItem);
+            GUILayout.Label(L.T($"{name}: supplier planets", $"{name}：供应星球"), GameSkin.Header);
+            GUILayout.Label(L.T("Per minute, over the last game minute. \"Can make\" is the game's max production at your current research "
+                + "(mining speed included), so it rises with Vein Utilization. \"Ships out\" is how often all of the planet's ILS ships are away; "
+                + "they are shared by every item those ILS carry. \"Charging\" is how often they have idle ships but too little energy "
+                + "for a ~10 LY warp trip. More supply ILS are suggested only for items some ILS are short of, on planets "
+                + "whose ships are out or charging half the time or more while stock stays 80%+ full: spare output divided by what one of its ILS ships now.",
+                "每分钟数值，基于最近一游戏分钟。“可产”是按当前科技计算的游戏最大产能（含采矿速度），会随矿物利用升级而提高。“船外出”是该星球所有运输船都在外的时间占比；"
+                + "运输船由这些站运输的所有物品共用。“充电”是有空闲运输船但能量不足以进行约 10 光年曲速航行的时间占比。只有当某些站缺少该物品，且该星球至少一半时间运输船外出或在充电、库存保持 80% 以上时，才建议增加供应站：数量 = 剩余产能 ÷ 每个站当前运量。"), small);
+
+            float[] w = { 140, 34, 44, 58, 62, 66, 62, 60, 62, 54, 40 };
+            string[] head = L.Zh
+                ? new[] { "星球", "站数", "满度", "船外出", "充电", "可产", "产量", "自用", "运出", "每站", "+站" }
+                : new[] { "Planet", "ILS", "Full", "Ships out", "Charging", "Can make", "Makes", "Uses", "Ships", "per ILS", "+ILS" };
+            GUILayout.BeginHorizontal();
+            for (int i = 0; i < head.Length; i++) GUILayout.Label(head[i], title, GUILayout.Width(w[i]));
+            GUILayout.EndHorizontal();
+            supplyScroll = GUILayout.BeginScrollView(supplyScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUILayout.Height(400));
+            foreach (SupplyRow r in rows)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(IlsCensus.PlanetName(r.PlanetId), GUILayout.Width(w[0]));
+                GUILayout.Label(r.SupplyIls.ToString(CultureInfo.InvariantCulture), GUILayout.Width(w[1]));
+                GUILayout.Label($"{r.FillPct:0}%", GUILayout.Width(w[2]));
+                GUILayout.Label($"{r.AllShipsOutPct:0}%", GUILayout.Width(w[3]));
+                GUILayout.Label($"{r.ChargingPct:0}%", GUILayout.Width(w[4]));
+                GUILayout.Label(double.IsNaN(r.CapacityPerMin) ? L.T("counting", "统计中") : Num(r.CapacityPerMin), GUILayout.Width(w[5]));
+                GUILayout.Label(Num(r.ProducedPerMin), GUILayout.Width(w[6]));
+                GUILayout.Label(Num(r.UsedPerMin), GUILayout.Width(w[7]));
+                GUILayout.Label(Num(r.ShippedPerMin), GUILayout.Width(w[8]));
+                GUILayout.Label(Num(r.PerIlsPerMin), GUILayout.Width(w[9]));
+                GUILayout.Label(r.SuggestedExtraIls > 0 ? "+" + r.SuggestedExtraIls : "", r.SuggestedExtraIls > 0 ? done : GUI.skin.label, GUILayout.Width(w[10]));
+                GUILayout.EndHorizontal();
+                GUILayout.Label("    " + r.Verdict, small);
+            }
+            GUILayout.EndScrollView();
+            int total = SuggestedTotal(rows);
+            GUILayout.Label(total > 0
+                ? L.T($"Suggested: {total} more {name} supply ILS across {rows.Count(r => r.SuggestedExtraIls > 0)} planet(s).", $"建议：在 {rows.Count(r => r.SuggestedExtraIls > 0)} 个星球上共增加 {total} 个 {name} 供应站。")
+                : L.T($"No {name} supplier planet is short of ships right now.", $"目前没有 {name} 供应星球缺少运输船。"), wrap);
+            GUILayout.EndVertical();
+        }
+
+        private static void DrawFooter()
+        {
+            GUILayout.BeginHorizontal();
+            int ours = IlsActions.OurRoutes().Count;
+            if (ours > 0)
+            {
+                ConfirmButton(L.T($"Remove routes added by Route Optimizer ({ours})", $"移除 Route Optimizer 添加的航线（{ours}）"), "routes",
+                    L.T($"Remove the {ours} route{(ours == 1 ? "" : "s")} Route Optimizer created? Routes you made yourself are not touched.", $"移除 Route Optimizer 创建的 {ours} 条航线？你自己创建的航线不受影响。"),
+                    L.T("Remove routes", "移除航线"), () => IlsActions.Queue(() =>
+                    {
+                        int n = IlsActions.RemoveOurRoutes();
+                        ShowResult(L.T($"Removed {n} route(s) Route Optimizer had added. The list updates within a game minute.", $"已移除 Route Optimizer 添加的 {n} 条航线。列表将在一游戏分钟内更新。"));
+                    }));
+            }
+            int locals = IlsActions.LocalChanges.Count;
+            if (locals > 0)
+            {
+                ConfirmButton(L.T($"Undo local receive changes ({locals})", $"撤销本地接收更改（{locals}）"), "locals",
+                    L.T($"Set the {locals} ILS slot{(locals == 1 ? "" : "s")} Route Optimizer changed back to their previous local setting?", $"将 Route Optimizer 修改的 {locals} 个栏位恢复为之前的本地设置？"),
+                    L.T("Undo", "撤销"), () => IlsActions.Queue(() =>
+                    {
+                        int n = IlsActions.UndoLocalDemand();
+                        ShowResult(L.T($"{n} ILS set back to their previous local setting.", $"已将 {n} 个站恢复为之前的本地设置。"));
+                    }));
+            }
+            int off = IlsActions.DisabledRoutes.Count;
+            if (off > 0)
+            {
+                ConfirmButton(L.T($"Switch routes back on ({off})", $"重新开启航线（{off}）"), "reenable",
+                    L.T($"Switch back on the {off} route{(off == 1 ? "" : "s")} Route Optimizer switched off?", $"重新开启 Route Optimizer 关闭的 {off} 条航线？"),
+                    L.T("Switch on", "开启"), () => IlsActions.Queue(() =>
+                    {
+                        int n = IlsActions.ReenableRoutes();
+                        ShowResult(L.T($"{n} route(s) switched back on.", $"已重新开启 {n} 条航线。"));
+                    }));
+            }
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button(L.T("Close", "关闭"), GUILayout.Width(ButtonW(L.T("Close", "关闭")))))
+            {
+                open = false;
+                ClearConfirm();
+            }
+            GUILayout.EndHorizontal();
+        }
+
+        /// <summary>A button that asks first: shows the question and Confirm/Cancel in place of the button.</summary>
+        private static bool ConfirmButton(string label, object owner, string question, string yes, Action action)
+        {
+            if (confirmOwner != null && Equals(confirmOwner, owner))
+            {
+                GUILayout.BeginVertical();
+                GUILayout.Label(confirmText, wrap);
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button(confirmButton, GUILayout.Width(ButtonW(confirmButton))))
+                {
+                    confirmAction?.Invoke();
+                    ClearConfirm();
+                }
+                if (GUILayout.Button(L.T("Cancel", "取消"), GUILayout.Width(ButtonW(L.T("Cancel", "取消")))))
+                {
+                    ClearConfirm();
+                }
+                GUILayout.EndHorizontal();
+                GUILayout.EndVertical();
+                return false;
+            }
+            if (GUILayout.Button(label, GUILayout.ExpandWidth(false)))
+            {
+                confirmOwner = owner;
+                confirmText = question;
+                confirmButton = yes;
+                confirmAction = action;
+                return true;
+            }
+            return false;
+        }
+
+        private static void ClearConfirm()
+        {
+            confirmOwner = null;
+            confirmText = null;
+            confirmAction = null;
+            confirmButton = null;
+        }
+
+        private static string Num(double v) => double.IsNaN(v) ? "?" : v.ToString("N0", CultureInfo.InvariantCulture);
+    }
+}

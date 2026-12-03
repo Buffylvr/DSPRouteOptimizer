@@ -1,0 +1,863 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace RouteOptimizer
+{
+    /// <summary>
+    /// Measures what interstellar logistics is short on, and why, without writing any files.
+    ///
+    /// Every 60 game ticks it reads every ILS demand and supply slot and every working ship. Each window
+    /// (60 game seconds by default) it turns that into an <see cref="IlsReport"/>: per item the share of time demand
+    /// slots were dry and the main cause, per starved planet where the item comes from and the nearest stocked
+    /// alternatives, supplier-side shipping capacity, and same-planet supply. Only the latest report is kept.
+    ///
+    /// Reads vanilla data only (stations, ships, astros, routes, production stats).
+    /// </summary>
+    public static partial class IlsCensus
+    {
+        public static bool Enabled = true;
+        public static int WindowTicks = 3600;
+        public const int SampleTicks = 60;
+        private const double StarvedShare = 0.10;   // a slot dry 10%+ of the window is "starved"
+        private const int MaxOptions = 5;
+        private const double MinOptionFill = 0.5;
+        private const double SaturatedBusy = 0.5, SaturatedFill = 0.8;
+
+        /// <summary>The last finished window, or null before the first one.</summary>
+        public static IlsReport Latest { get; private set; }
+
+        /// <summary>Raised on the main thread when a new report is ready.</summary>
+        public static event Action<IlsReport> ReportReady;
+
+        private sealed class SlotStat
+        {
+            public int ItemId, Gid, StationId, Slot, PlanetId;
+            public int Samples, Dry;
+            public readonly int[] Cause = new int[DryCauses.Count];
+            public ERemoteRoutePriority Priority;
+            public Dictionary<int, int> Sources;
+        }
+
+        private sealed class SupplierStat
+        {
+            public int PlanetId, ItemId, Stations;
+            public long StationSamples, AllShipsOut, Charging;
+            public double FillSum;
+        }
+
+        private sealed class SupplyAgg
+        {
+            public int Shippable;
+        }
+
+        private static readonly Dictionary<long, SlotStat> slots = new Dictionary<long, SlotStat>();
+        private static readonly Dictionary<long, SupplierStat> suppliers = new Dictionary<long, SupplierStat>();
+        private static readonly HashSet<long> seenThisSample = new HashSet<long>();
+        private static readonly Dictionary<int, int> slotCap = new Dictionary<int, int>();
+        private static Dictionary<int, SupplyAgg> supply = new Dictionary<int, SupplyAgg>();
+        private static readonly Dictionary<int, long> lastProduced = new Dictionary<int, long>();
+        private static readonly Dictionary<int, long> lastConsumed = new Dictionary<int, long>();
+        private static long lastSampleTick = -1, windowStartTick = -1, lastReportTick = -1;
+        // lifetime produced / consumed / shipped out per (planet, item) at the last report
+        private static readonly Dictionary<long, (long prod, long cons, long outv)> lastPlanetTotals = new Dictionary<long, (long, long, long)>();
+        private const int MaxSuggestedIls = 20;
+        // Trip energy = 6 MJ + 30 J/m x distance + min(speed, 3000) x 200 kJ + 100 MJ to warp; about 1.4 GJ for 10 LY.
+        private const long ChargingBelowJ = 1_400_000_000;
+        private static int samples;
+        private static bool failed;
+
+        /// <summary>Forget everything (new game or load).</summary>
+        public static void Reset()
+        {
+            slots.Clear();
+            suppliers.Clear();
+            slotCap.Clear();
+            supply = new Dictionary<int, SupplyAgg>();
+            lastProduced.Clear();
+            lastConsumed.Clear();
+            lastPlanetTotals.Clear();
+            routeHeld.Clear();
+            staleHeld.Clear();
+            lastSampleTick = windowStartTick = lastReportTick = -1;
+            samples = 0;
+            failed = false;
+            Latest = null;
+        }
+
+        /// <summary>Called every frame from Plugin.Update.</summary>
+        public static void Tick()
+        {
+            if (!Enabled || failed)
+            {
+                return;
+            }
+            GameData data = GameMain.data;
+            if (data?.galacticTransport?.stationPool == null || GameMain.galaxy == null || !GameMain.isRunning || GameMain.isPaused)
+            {
+                return;
+            }
+            long tick = GameMain.gameTick;
+            if (tick < lastSampleTick)
+            {
+                Reset(); // time went backwards: another save was loaded
+            }
+            if (lastSampleTick >= 0 && tick - lastSampleTick < SampleTicks)
+            {
+                return;
+            }
+            try
+            {
+                if (windowStartTick < 0)
+                {
+                    windowStartTick = tick;
+                    ReadProductionTotals(lastProduced, lastConsumed);
+                    lastReportTick = tick;
+                }
+                lastSampleTick = tick;
+                SampleNow(data);
+                if (tick - windowStartTick >= WindowTicks)
+                {
+                    IlsReport report = BuildReport(data, tick);
+                    Latest = report;
+                    NewWindow(tick);
+                    ReportReady?.Invoke(report);
+                }
+            }
+            catch (Exception e)
+            {
+                failed = true;
+                Plugin.Log?.LogError("ILS monitor stopped after an error: " + e);
+            }
+        }
+
+        private static void NewWindow(long tick)
+        {
+            slots.Clear();
+            suppliers.Clear();
+            slotCap.Clear();
+            samples = 0;
+            windowStartTick = tick;
+        }
+
+        // ---------------------------------------------------------------- sampling
+
+        private static void SampleNow(GameData data)
+        {
+            GalacticTransport gt = data.galacticTransport;
+            StationComponent[] pool = gt.stationPool;
+            int shipCarries = GameMain.history.logisticShipCarries;
+            var newSupply = new Dictionary<int, SupplyAgg>();
+            seenThisSample.Clear();
+
+            // Pass 1: supply.
+            for (int gid = 1; gid < gt.stationCursor && gid < pool.Length; gid++)
+            {
+                StationComponent sc = pool[gid];
+                if (sc == null || sc.gid != gid || sc.isCollector || sc.storage == null)
+                {
+                    continue;
+                }
+                int minLoad = (shipCarries - 1) * sc.deliveryShips / 100;
+                for (int s = 0; s < sc.storage.Length; s++)
+                {
+                    StationStore st = sc.storage[s];
+                    if (st.itemId <= 0 || st.max <= 0 || st.remoteLogic != ELogisticStorage.Supply)
+                    {
+                        continue;
+                    }
+                    if (!newSupply.TryGetValue(st.itemId, out SupplyAgg a))
+                    {
+                        a = new SupplyAgg();
+                        newSupply[st.itemId] = a;
+                    }
+                    if (Shippable(st, minLoad))
+                    {
+                        a.Shippable++;
+                    }
+                    if (sc.isStellar)
+                    {
+                        long key = ((long)sc.planetId << 20) | (uint)st.itemId;
+                        if (!suppliers.TryGetValue(key, out SupplierStat sup))
+                        {
+                            sup = new SupplierStat { PlanetId = sc.planetId, ItemId = st.itemId };
+                            suppliers[key] = sup;
+                        }
+                        if (seenThisSample.Add(key))
+                        {
+                            sup.Stations = 0;
+                        }
+                        sup.Stations++;
+                        sup.StationSamples++;
+                        sup.FillSum += (double)st.count / st.max;
+                        if (sc.idleShipCount == 0)
+                        {
+                            sup.AllShipsOut++;
+                        }
+                        else if (sc.energy < ChargingBelowJ)
+                        {
+                            // idle ships, but not enough energy for a typical warp trip: waiting to charge
+                            sup.Charging++;
+                        }
+                    }
+                }
+            }
+            supply = newSupply;
+
+            // Pass 2: demand.
+            for (int gid = 1; gid < gt.stationCursor && gid < pool.Length; gid++)
+            {
+                StationComponent sc = pool[gid];
+                if (sc == null || sc.gid != gid || sc.isCollector || sc.storage == null)
+                {
+                    continue;
+                }
+                for (int s = 0; s < sc.storage.Length; s++)
+                {
+                    StationStore st = sc.storage[s];
+                    if (st.itemId <= 0 || st.max <= 0 || st.remoteLogic != ELogisticStorage.Demand)
+                    {
+                        continue;
+                    }
+                    long key = ((long)gid << 4) | (uint)s;
+                    if (!slots.TryGetValue(key, out SlotStat slot) || slot.ItemId != st.itemId)
+                    {
+                        slot = new SlotStat { ItemId = st.itemId, Gid = gid, StationId = sc.id, Slot = s, PlanetId = sc.planetId };
+                        slots[key] = slot;
+                    }
+                    slot.Samples++;
+                    slot.Priority = sc.routePriority;
+                    if (st.count >= Math.Max(1, st.max / 50))
+                    {
+                        continue;
+                    }
+                    slot.Dry++;
+                    int incoming = Math.Max(0, st.remoteOrder);
+                    DryCause cause;
+                    if (!supply.TryGetValue(st.itemId, out SupplyAgg sup) || sup.Shippable == 0)
+                    {
+                        cause = DryCause.MakeMore;
+                    }
+                    else if (st.max - st.count - incoming < shipCarries)
+                    {
+                        cause = st.max >= MaxSlotFor(sc) ? DryCause.TripTooLong : DryCause.RaiseMax;
+                    }
+                    else if (incoming == 0)
+                    {
+                        cause = DryCause.NotDispatched;
+                    }
+                    else if (sc.idleShipCount == 0)
+                    {
+                        cause = DryCause.MoreShips;
+                    }
+                    else
+                    {
+                        cause = DryCause.DeliverySlow;
+                    }
+                    slot.Cause[(int)cause]++;
+                }
+            }
+
+            // Pass 3: where shipments come from. A working ship carries one item between its own station and
+            // otherGId; whichever end demands the item is the consumer.
+            for (int gid = 1; gid < gt.stationCursor && gid < pool.Length; gid++)
+            {
+                StationComponent sc = pool[gid];
+                if (sc == null || sc.gid != gid || !sc.isStellar || sc.workShipDatas == null)
+                {
+                    continue;
+                }
+                int n = Math.Min(sc.workShipCount, sc.workShipDatas.Length);
+                for (int k = 0; k < n; k++)
+                {
+                    int item = sc.workShipDatas[k].itemId;
+                    int other = sc.workShipDatas[k].otherGId;
+                    if (item <= 0 || other <= 0 || other >= pool.Length || pool[other] == null)
+                    {
+                        continue;
+                    }
+                    StationComponent consumer = sc, supplier = pool[other];
+                    int s = DemandSlot(sc, item);
+                    if (s < 0)
+                    {
+                        consumer = pool[other];
+                        supplier = sc;
+                        s = DemandSlot(consumer, item);
+                    }
+                    if (s < 0 || !slots.TryGetValue(((long)consumer.gid << 4) | (uint)s, out SlotStat slot))
+                    {
+                        continue;
+                    }
+                    if (slot.Sources == null)
+                    {
+                        slot.Sources = new Dictionary<int, int>();
+                    }
+                    slot.Sources.TryGetValue(supplier.planetId, out int c);
+                    slot.Sources[supplier.planetId] = c + 1;
+                }
+            }
+            samples++;
+        }
+
+        /// <summary>The same test DetermineDispatch uses: stock above the minimum load, after reserved loads.</summary>
+        private static bool Shippable(StationStore st, int minLoad)
+        {
+            int threshold = st.max <= minLoad ? Math.Max(0, st.max - 1) : minLoad;
+            return st.count > threshold && st.count + Math.Min(0, st.remoteOrder) > threshold;
+        }
+
+        private static int DemandSlot(StationComponent sc, int itemId)
+        {
+            StationStore[] st = sc.storage;
+            if (st == null)
+            {
+                return -1;
+            }
+            for (int s = 0; s < st.Length; s++)
+            {
+                if (st[s].itemId == itemId && st[s].remoteLogic == ELogisticStorage.Demand)
+                {
+                    return s;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>The highest limit a slot of this station can be set to (as the station window allows).</summary>
+        internal static int MaxSlotFor(StationComponent sc)
+        {
+            if (slotCap.TryGetValue(sc.gid, out int cap))
+            {
+                return cap;
+            }
+            cap = int.MaxValue; // unknown: never claim the slot is at its cap
+            try
+            {
+                PlanetFactory f = GameMain.galaxy.PlanetById(sc.planetId)?.factory;
+                if (f != null && sc.entityId > 0 && sc.entityId < f.entityPool.Length)
+                {
+                    PrefabDesc pd = LDB.items.Select(f.entityPool[sc.entityId].protoId)?.prefabDesc;
+                    if (pd != null && pd.stationMaxItemCount > 0)
+                    {
+                        cap = pd.stationMaxItemCount + (sc.isStellar ? GameMain.history.remoteStationExtraStorage : GameMain.history.localStationExtraStorage);
+                    }
+                }
+            }
+            catch
+            {
+            }
+            slotCap[sc.gid] = cap;
+            return cap;
+        }
+
+        // ---------------------------------------------------------------- report
+
+        private static IlsReport BuildReport(GameData data, long tick)
+        {
+            var report = new IlsReport { Tick = tick, Samples = samples };
+            GalaxyData galaxy = GameMain.galaxy;
+            GalacticTransport gt = data.galacticTransport;
+
+            var produced = new Dictionary<int, long>();
+            var consumed = new Dictionary<int, long>();
+            ReadProductionTotals(produced, consumed);
+            double minutes = tick > lastReportTick ? (tick - lastReportTick) / 3600.0 : 0;
+
+            // Supply totals per item (current).
+            var supplyTotals = new Dictionary<int, (long count, long max, int stations, int shippable)>();
+            int shipCarries = GameMain.history.logisticShipCarries;
+            StationComponent[] pool = gt.stationPool;
+            for (int gid = 1; gid < gt.stationCursor && gid < pool.Length; gid++)
+            {
+                StationComponent sc = pool[gid];
+                if (sc == null || sc.gid != gid || sc.isCollector || sc.storage == null)
+                {
+                    continue;
+                }
+                int minLoad = (shipCarries - 1) * sc.deliveryShips / 100;
+                foreach (StationStore st in sc.storage)
+                {
+                    if (st.itemId <= 0 || st.max <= 0 || st.remoteLogic != ELogisticStorage.Supply)
+                    {
+                        continue;
+                    }
+                    supplyTotals.TryGetValue(st.itemId, out var t);
+                    supplyTotals[st.itemId] = (t.count + st.count, t.max + st.max, t.stations + 1, t.shippable + (Shippable(st, minLoad) ? 1 : 0));
+                }
+            }
+
+            // Items.
+            foreach (var g in slots.Values.Where(s => s.Samples > 0).GroupBy(s => s.ItemId))
+            {
+                long n = g.Sum(s => (long)s.Samples);
+                long dry = g.Sum(s => (long)s.Dry);
+                double dryPct = n == 0 ? 0 : 100.0 * dry / n;
+                if (dryPct < 1.0)
+                {
+                    continue;
+                }
+                var it = new ItemShortage
+                {
+                    ItemId = g.Key,
+                    Name = ItemName(g.Key),
+                    DryPct = dryPct,
+                    DemandSlots = g.Count(),
+                    SlotsDry10 = g.Count(s => s.Dry >= s.Samples * StarvedShare),
+                };
+                long[] causes = new long[DryCauses.Count];
+                foreach (SlotStat s in g)
+                {
+                    for (int c = 0; c < DryCauses.Count; c++)
+                    {
+                        causes[c] += s.Cause[c];
+                    }
+                }
+                it.MainCause = (DryCause)Array.IndexOf(causes, causes.Max());
+                for (int c = 0; c < DryCauses.Count; c++)
+                {
+                    it.CausePct[c] = dry == 0 ? 0 : 100.0 * causes[c] / dry;
+                }
+                if (minutes > 0)
+                {
+                    it.ProducedPerMin = Rate(produced, lastProduced, g.Key, minutes);
+                    it.ConsumedPerMin = Rate(consumed, lastConsumed, g.Key, minutes);
+                }
+                if (supplyTotals.TryGetValue(g.Key, out var t) && t.max > 0)
+                {
+                    it.SupplyFillPct = 100.0 * t.count / t.max;
+                    it.SupplyStations = t.stations;
+                    it.SupplyShippable = t.shippable;
+                }
+                report.Shortages.Add(it);
+            }
+            report.Shortages.Sort((a, b) => b.DryPct.CompareTo(a.DryPct));
+
+            // Starved planets.
+            var starved = slots.Values.Where(s => s.Samples > 0 && s.Dry >= s.Samples * StarvedShare).ToList();
+            var supplyPlanets = ReadSupplyPlanets(gt, new HashSet<int>(starved.Select(s => s.ItemId)));
+            foreach (var g in starved.GroupBy(s => (s.PlanetId, s.ItemId)))
+            {
+                report.Planets.Add(BuildPlanetAdvice(g.Key.PlanetId, g.Key.ItemId, g.ToList(), galaxy, gt, supplyPlanets));
+            }
+            report.Planets.Sort((a, b) => (b.StarvedSlots * b.DryPct).CompareTo(a.StarvedSlots * a.DryPct));
+
+            // Suppliers.
+            foreach (var g in starved.GroupBy(s => s.ItemId))
+            {
+                report.Suppliers[g.Key] = BuildSupplierAdvice(g.Key, g.ToList());
+            }
+            BuildSupplyRows(report, data, minutes);
+            BuildRouteReview(report, galaxy, gt);
+
+            lastProduced.Clear();
+            foreach (var kv in produced) lastProduced[kv.Key] = kv.Value;
+            lastConsumed.Clear();
+            foreach (var kv in consumed) lastConsumed[kv.Key] = kv.Value;
+            lastReportTick = tick;
+            return report;
+        }
+
+        private sealed class SupplyPlanet
+        {
+            public int PlanetId, Stations, Shippable;
+            public long Count, Max;
+        }
+
+        private static Dictionary<int, Dictionary<int, SupplyPlanet>> ReadSupplyPlanets(GalacticTransport gt, HashSet<int> items)
+        {
+            var result = new Dictionary<int, Dictionary<int, SupplyPlanet>>();
+            StationComponent[] pool = gt.stationPool;
+            int shipCarries = GameMain.history.logisticShipCarries;
+            for (int gid = 1; gid < gt.stationCursor && gid < pool.Length; gid++)
+            {
+                StationComponent sc = pool[gid];
+                if (sc == null || sc.gid != gid || !sc.isStellar || sc.isCollector || sc.storage == null)
+                {
+                    continue;
+                }
+                int minLoad = (shipCarries - 1) * sc.deliveryShips / 100;
+                foreach (StationStore st in sc.storage)
+                {
+                    if (st.itemId <= 0 || st.max <= 0 || st.remoteLogic != ELogisticStorage.Supply || !items.Contains(st.itemId))
+                    {
+                        continue;
+                    }
+                    if (!result.TryGetValue(st.itemId, out var planets))
+                    {
+                        planets = new Dictionary<int, SupplyPlanet>();
+                        result[st.itemId] = planets;
+                    }
+                    if (!planets.TryGetValue(sc.planetId, out SupplyPlanet p))
+                    {
+                        p = new SupplyPlanet { PlanetId = sc.planetId };
+                        planets[sc.planetId] = p;
+                    }
+                    p.Stations++;
+                    p.Count += st.count;
+                    p.Max += st.max;
+                    if (Shippable(st, minLoad))
+                    {
+                        p.Shippable++;
+                    }
+                }
+            }
+            return result;
+        }
+
+        private static PlanetAdvice BuildPlanetAdvice(int planetId, int item, List<SlotStat> group, GalaxyData galaxy, GalacticTransport gt,
+            Dictionary<int, Dictionary<int, SupplyPlanet>> supplyPlanets)
+        {
+            var adv = new PlanetAdvice
+            {
+                PlanetId = planetId,
+                ItemId = item,
+                StarvedSlots = group.Count,
+                DryPct = 100.0 * group.Average(s => (double)s.Dry / s.Samples),
+                NotPrioritize = group.Count(s => s.Priority == ERemoteRoutePriority.Ignore),
+            };
+            long[] causes = new long[DryCauses.Count];
+            var sources = new Dictionary<int, int>();
+            foreach (SlotStat s in group)
+            {
+                for (int c = 0; c < DryCauses.Count; c++) causes[c] += s.Cause[c];
+                if (s.Sources == null) continue;
+                foreach (var kv in s.Sources)
+                {
+                    sources.TryGetValue(kv.Key, out int c);
+                    sources[kv.Key] = c + kv.Value;
+                }
+            }
+            adv.MainCause = (DryCause)Array.IndexOf(causes, causes.Max());
+            int total = sources.Values.Sum();
+            if (total > 0)
+            {
+                adv.AvgLy = sources.Sum(kv => kv.Value * Ly(galaxy, planetId, kv.Key)) / total;
+                foreach (var kv in sources.OrderByDescending(kv => kv.Value).Take(5))
+                {
+                    adv.Sources.Add(new SourceShare { PlanetId = kv.Key, Ly = Ly(galaxy, planetId, kv.Key), SharePct = 100.0 * kv.Value / total });
+                }
+            }
+
+            // The nearest planets with stock of the item, closest first.
+            if (supplyPlanets.TryGetValue(item, out var planets))
+            {
+                var options = new List<SupplyOption>();
+                foreach (SupplyPlanet p in planets.Values)
+                {
+                    if (p.PlanetId == planetId)
+                    {
+                        continue;
+                    }
+                    bool stocked = p.Shippable > 0 || (p.Max > 0 && (double)p.Count / p.Max >= MinOptionFill);
+                    if (!stocked)
+                    {
+                        continue;
+                    }
+                    double ly = Ly(galaxy, planetId, p.PlanetId);
+                    options.Add(new SupplyOption
+                    {
+                        PlanetId = p.PlanetId,
+                        Ly = ly,
+                        Stations = p.Stations,
+                        FillPct = p.Max == 0 ? 0 : 100.0 * p.Count / p.Max,
+                        RouteSet = IlsActions.RouteExists(gt, planetId, p.PlanetId, item),
+                        Closer = double.IsNaN(adv.AvgLy) || ly < adv.AvgLy,
+                    });
+                }
+                adv.Options.AddRange(options.OrderBy(o => o.Ly).Take(MaxOptions));
+            }
+
+            adv.Local = BuildLocalAdvice(planetId, item, group, galaxy);
+            return adv;
+        }
+
+        /// <summary>Local supply of the item on the starved planet itself (advanced miners or local-supply stations).</summary>
+        private static LocalAdvice BuildLocalAdvice(int planetId, int item, List<SlotStat> group, GalaxyData galaxy)
+        {
+            PlanetTransport transport = galaxy.PlanetById(planetId)?.factory?.transport;
+            if (transport?.stationPool == null)
+            {
+                return null;
+            }
+            var local = new LocalAdvice();
+            for (int i = 1; i < transport.stationCursor && i < transport.stationPool.Length; i++)
+            {
+                StationComponent sc = transport.stationPool[i];
+                if (sc == null || sc.id != i || sc.storage == null)
+                {
+                    continue;
+                }
+                foreach (StationStore st in sc.storage)
+                {
+                    if (st.itemId == item && st.localLogic == ELogisticStorage.Supply)
+                    {
+                        local.Suppliers++;
+                        if (sc.isVeinCollector) local.Miners++;
+                        local.Stock += st.count;
+                    }
+                }
+            }
+            if (local.Suppliers == 0)
+            {
+                return null;
+            }
+            foreach (SlotStat s in group)
+            {
+                StationComponent sc = s.StationId > 0 && s.StationId < transport.stationPool.Length ? transport.stationPool[s.StationId] : null;
+                if (sc?.storage == null || sc.gid != s.Gid || s.Slot >= sc.storage.Length || sc.storage[s.Slot].itemId != item)
+                {
+                    continue;
+                }
+                if (sc.storage[s.Slot].localLogic == ELogisticStorage.Demand)
+                {
+                    local.AlreadyLocal++;
+                }
+                else
+                {
+                    local.NotLocalDemand.Add(new StationSlot { Gid = s.Gid, PlanetId = planetId, StationId = s.StationId, Slot = s.Slot, ItemId = item });
+                    if (sc.idleDroneCount + sc.workDroneCount == 0)
+                    {
+                        local.WithoutDrones++;
+                    }
+                }
+            }
+            return local;
+        }
+
+        private static SupplierAdvice BuildSupplierAdvice(int item, List<SlotStat> starved)
+        {
+            var adv = new SupplierAdvice { ItemId = item };
+            var delivered = new Dictionary<int, int>();
+            foreach (SlotStat s in starved)
+            {
+                if (s.Sources == null) continue;
+                foreach (var kv in s.Sources)
+                {
+                    delivered.TryGetValue(kv.Key, out int c);
+                    delivered[kv.Key] = c + kv.Value;
+                }
+            }
+            int deliveredTotal = delivered.Values.Sum();
+            foreach (SupplierStat sup in suppliers.Values.Where(x => x.ItemId == item && x.StationSamples > 0))
+            {
+                double busy = (double)sup.AllShipsOut / sup.StationSamples;
+                double fill = sup.FillSum / sup.StationSamples;
+                delivered.TryGetValue(sup.PlanetId, out int d);
+                adv.Planets.Add(new SupplierPlanet
+                {
+                    PlanetId = sup.PlanetId,
+                    Stations = sup.Stations,
+                    FillPct = 100 * fill,
+                    AllShipsOutPct = 100 * busy,
+                    ShareOfStarvedPct = deliveredTotal == 0 ? 0 : 100.0 * d / deliveredTotal,
+                    Saturated = busy >= SaturatedBusy && fill >= SaturatedFill,
+                });
+            }
+            adv.Planets.Sort((a, b) => b.AllShipsOutPct.CompareTo(a.AllShipsOutPct));
+            adv.MostlyTripTooLong = starved.Count(s => Array.IndexOf(s.Cause, s.Cause.Max()) == (int)DryCause.TripTooLong) * 2 > starved.Count;
+            return adv;
+        }
+
+        /// <summary>
+        /// Per supplier planet and item: capacity (game's max production), actual production, local use and
+        /// interstellar exports over the window, and how many more supply ILS would let it ship its spare output.
+        /// </summary>
+        private static void BuildSupplyRows(IlsReport report, GameData data, double minutes)
+        {
+            FactoryProductionStat[] prodPool = data.statistics?.production?.factoryStatPool;
+            AstroTrafficStat[] trafficPool = data.statistics?.traffic?.factoryTrafficPool;
+            var seen = new HashSet<long>();
+            var shortItems = new HashSet<int>(report.Shortages.Select(x => x.ItemId));
+            foreach (SupplierStat sup in suppliers.Values)
+            {
+                if (sup.StationSamples == 0)
+                {
+                    continue;
+                }
+                long key = ((long)sup.PlanetId << 20) | (uint)sup.ItemId;
+                seen.Add(key);
+                PlanetFactory factory = GameMain.galaxy.PlanetById(sup.PlanetId)?.factory;
+                long prod = 0, cons = 0, outv = 0;
+                float cap = float.NaN;
+                if (factory != null)
+                {
+                    FactoryProductionStat ps = prodPool != null && factory.index < prodPool.Length ? prodPool[factory.index] : null;
+                    int pi = ps?.productIndices != null && sup.ItemId < ps.productIndices.Length ? ps.productIndices[sup.ItemId] : 0;
+                    if (pi > 0 && ps.productPool[pi]?.total != null)
+                    {
+                        prod = ps.productPool[pi].total[6];
+                        cons = ps.productPool[pi].total[13];
+                        cap = ps.productPool[pi].refProductSpeed;
+                    }
+                    AstroTrafficStat ts = trafficPool != null && factory.index < trafficPool.Length ? trafficPool[factory.index] : null;
+                    int ti = ts?.itemIndices != null && sup.ItemId < ts.itemIndices.Length ? ts.itemIndices[sup.ItemId] : 0;
+                    if (ti > 0 && ts.trafficPool[ti]?.total != null)
+                    {
+                        outv = ts.trafficPool[ti].total[13]; // lifetime shipped out to other planets
+                    }
+                }
+                var row = new SupplyRow
+                {
+                    PlanetId = sup.PlanetId,
+                    ItemId = sup.ItemId,
+                    SupplyIls = sup.Stations,
+                    FillPct = 100 * sup.FillSum / sup.StationSamples,
+                    AllShipsOutPct = 100.0 * sup.AllShipsOut / sup.StationSamples,
+                    ChargingPct = 100.0 * sup.Charging / sup.StationSamples,
+                    CapacityPerMin = cap > 0 ? cap : double.NaN,
+                };
+                if (minutes > 0 && lastPlanetTotals.TryGetValue(key, out var before))
+                {
+                    row.ProducedPerMin = (prod - before.prod) / minutes;
+                    row.UsedPerMin = (cons - before.cons) / minutes;
+                    row.ShippedPerMin = (outv - before.outv) / minutes;
+                    if (row.SupplyIls > 0) row.PerIlsPerMin = row.ShippedPerMin / row.SupplyIls;
+                }
+                lastPlanetTotals[key] = (prod, cons, outv);
+                Suggest(row, shortItems.Contains(sup.ItemId));
+                if (!report.Supply.TryGetValue(sup.ItemId, out var rows))
+                {
+                    rows = new List<SupplyRow>();
+                    report.Supply[sup.ItemId] = rows;
+                }
+                rows.Add(row);
+            }
+            foreach (long k in lastPlanetTotals.Keys.Where(k => !seen.Contains(k)).ToList())
+            {
+                lastPlanetTotals.Remove(k);
+            }
+            foreach (var rows in report.Supply.Values)
+            {
+                rows.Sort((a, b) => b.SuggestedExtraIls != a.SuggestedExtraIls ? b.SuggestedExtraIls.CompareTo(a.SuggestedExtraIls)
+                    : (double.IsNaN(b.ShippedPerMin) ? 0 : b.ShippedPerMin).CompareTo(double.IsNaN(a.ShippedPerMin) ? 0 : a.ShippedPerMin));
+            }
+        }
+
+        /// <summary>
+        /// More supply ILS help when the planet's ships are all out most of the time while its stock stays high:
+        /// output is waiting for ships. Extra ILS = spare output / what one of its ILS ships now.
+        /// Spare output = capacity (or actual production, before a recount) - local use - shipped.
+        /// </summary>
+        private static void Suggest(SupplyRow r, bool itemShort)
+        {
+            // Ships belong to the station, not the item: an ILS that carries several items can be busy with another one.
+            // Extra ILS only ship more of this item if somebody is waiting for it, so suggest them only for short items.
+            if (!itemShort)
+            {
+                r.Verdict = r.AllShipsOutPct + r.ChargingPct >= SaturatedBusy * 100
+                    ? L.T("ships busy or charging (shared with the other items these ILS carry), but no ILS is short of this item: no more needed", "运输船繁忙或在充电（与这些站运输的其他物品共用），但没有站缺少此物品：无需增加")
+                    : L.T("idle ships and no ILS short of this item: no more needed", "有空闲运输船且没有站缺少此物品：无需增加");
+                return;
+            }
+            bool shipsOut = r.AllShipsOutPct >= SaturatedBusy * 100;
+            bool charging = r.ChargingPct >= 25;
+            bool busy = r.AllShipsOutPct + r.ChargingPct >= SaturatedBusy * 100;
+            bool full = r.FillPct >= SaturatedFill * 100;
+            string limit = shipsOut ? L.T("short of ships", "运输船不足") : charging ? L.T("idle ships waiting to charge", "空闲运输船在等待充电") : L.T("short of ships or energy", "运输船或能量不足");
+            if (!busy)
+            {
+                r.Verdict = L.T("idle, charged ships most of the time: more ILS wouldn't ship more", "大部分时间有已充电的空闲运输船：增加站点不会运出更多");
+                return;
+            }
+            if (!full)
+            {
+                r.Verdict = L.T("ships busy, stock low: make more here first", "运输船繁忙且库存偏低：请先在此增产");
+                return;
+            }
+            double make = !double.IsNaN(r.CapacityPerMin) ? r.CapacityPerMin : r.ProducedPerMin;
+            double used = double.IsNaN(r.UsedPerMin) ? 0 : r.UsedPerMin;
+            if (double.IsNaN(make) || double.IsNaN(r.ShippedPerMin) || double.IsNaN(r.PerIlsPerMin) || r.PerIlsPerMin <= 0)
+            {
+                r.Verdict = limit + L.T(" (measuring)", "（测量中）");
+                r.SuggestedExtraIls = 1;
+                return;
+            }
+            double spare = make - used - r.ShippedPerMin;
+            if (spare <= 0)
+            {
+                r.Verdict = limit + L.T(", but no spare output to ship", "，但没有剩余产能可运出");
+                return;
+            }
+            r.SuggestedExtraIls = Math.Max(1, Math.Min(MaxSuggestedIls, (int)Math.Ceiling(spare / r.PerIlsPerMin)));
+            r.Verdict = L.T($"{limit}: about {spare:N0}/min spare, one of its ILS ships {r.PerIlsPerMin:N0}/min", $"{limit}：约 {spare:N0}/分钟剩余产能，每个站运出 {r.PerIlsPerMin:N0}/分钟")
+                + (charging ? L.T(". Check the planet's power and these ILS' max charging power first: each extra ILS also charges separately", "。请先检查该星球的电力和这些站的最大充电功率：每个新增的站也会单独充电") : "")
+                + (r.SuggestedExtraIls == MaxSuggestedIls ? L.T($" (capped at {MaxSuggestedIls})", $"（上限 {MaxSuggestedIls}）") : "");
+        }
+
+        /// <summary>Ask the game to count max production for these planets (one planet per tick).</summary>
+        public static void RequestCapacity(IEnumerable<int> planetIds)
+        {
+            ProductionExtraInfoCalculator calc = GameMain.data?.statistics?.production?.extraInfoCalculator;
+            if (calc == null)
+            {
+                return;
+            }
+            foreach (int id in planetIds)
+            {
+                PlanetFactory f = GameMain.galaxy?.PlanetById(id)?.factory;
+                if (f != null)
+                {
+                    calc.AddFactory(f.index);
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- helpers
+
+        // Lifetime totals across all planets: total[6] = produced, total[13] = consumed.
+        private static void ReadProductionTotals(Dictionary<int, long> produced, Dictionary<int, long> consumed)
+        {
+            FactoryProductionStat[] pool = GameMain.data.statistics?.production?.factoryStatPool;
+            if (pool == null)
+            {
+                return;
+            }
+            int count = GameMain.data.factoryCount;
+            for (int i = 0; i < count && i < pool.Length; i++)
+            {
+                FactoryProductionStat stat = pool[i];
+                if (stat?.productPool == null)
+                {
+                    continue;
+                }
+                for (int p = 1; p < stat.productCursor && p < stat.productPool.Length; p++)
+                {
+                    ProductStat ps = stat.productPool[p];
+                    if (ps?.total == null || ps.total.Length < 14)
+                    {
+                        continue;
+                    }
+                    produced.TryGetValue(ps.itemId, out long pv);
+                    produced[ps.itemId] = pv + ps.total[6];
+                    consumed.TryGetValue(ps.itemId, out long cv);
+                    consumed[ps.itemId] = cv + ps.total[13];
+                }
+            }
+        }
+
+        private static double Rate(Dictionary<int, long> now, Dictionary<int, long> before, int id, double minutes)
+        {
+            now.TryGetValue(id, out long n);
+            return before.TryGetValue(id, out long b) ? (n - b) / minutes : double.NaN;
+        }
+
+        public static double Ly(GalaxyData galaxy, int a, int b)
+        {
+            AstroData[] astros = galaxy.astrosData;
+            if (a <= 0 || b <= 0 || a >= astros.Length || b >= astros.Length)
+            {
+                return double.NaN;
+            }
+            return (astros[a].uPos - astros[b].uPos).magnitude / GalaxyData.LY;
+        }
+
+        public static string PlanetName(int id) =>
+            GameMain.galaxy?.PlanetById(id)?.displayName ?? ("planet " + id);
+
+        public static string ItemName(int id)
+        {
+            try { return LDB.items.Select(id)?.name ?? ("item " + id); }
+            catch { return "item " + id; }
+        }
+    }
+}
