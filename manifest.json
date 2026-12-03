@@ -1,0 +1,10 @@
+{
+  "name": "RouteOptimizer",
+  "version_number": "1.0.0",
+  "website_url": "https://github.com/Buffylvr/DSPRouteOptimizer",
+  "description": "ILS route optimizer: which items your interstellar logistics run short on and why, supply planet capacity, and shorter routes that free ships and save warpers. One-click routes with undo. Ctrl+Shift+I.",
+  "dependencies": [
+    "xiaoye97-BepInEx-5.4.17",
+    "CommonAPI-DSPModSave-1.2.2"
+  ]
+}

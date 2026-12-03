@@ -1,0 +1,19 @@
+# Thunderstore CLI (tcli) settings, used by .github/workflows/release.yml to upload the zip that package.ps1 builds.
+# The package itself (name, version, description, dependencies) comes from manifest.json inside the zip.
+[config]
+schemaVersion = "0.0.1"
+
+[package]
+namespace = "buffy5490"
+name = "RouteOptimizer"
+versionNumber = "0.0.0" # unused: the version is read from manifest.json
+description = "See manifest.json"
+websiteUrl = "https://github.com/Buffylvr/DSPRouteOptimizer"
+containsNsfwContent = false
+
+[publish]
+repository = "https://thunderstore.io"
+communities = ["dyson-sphere-program"]
+
+[publish.categories]
+dyson-sphere-program = ["info", "logistics", "optimization", "quality-of-life"]
