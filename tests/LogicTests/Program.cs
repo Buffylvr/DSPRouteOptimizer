@@ -13,6 +13,7 @@ internal static class Program
         IlsAlarmHoldAndSnoozeRules();
         SaveRoundTrip();
         LegacyDashboardAlarmsData();
+        SupplyLimits();
         TripTimes();
         NumberParsing();
         Console.WriteLine(failures == 0 ? "ALL PASSED" : $"{failures} FAILED");
@@ -99,6 +100,42 @@ internal static class Program
             IlsActions.IsOurComment("Added by Dashboard Alarms") && IlsActions.IsOurComment(IlsActions.RouteComment) && !IlsActions.IsOurComment("my route"));
         IlsActions.ClearSaved();
         IlsAlarm.ResetSettings();
+    }
+
+    /// <summary>Supply planets: which limit a planet hits first, and the +ILS count.</summary>
+    private static void SupplyLimits()
+    {
+        // can export 90k, ILS can carry 56k (14k per ILS over 4 ILS), ships 40k: ILS-limited, near its limit
+        var a = new SupplyRow { SupplyIls = 4, ExportPerMin = 90_000, CarryPerMin = 56_000, CarryPerIlsPerMin = 14_000, ShippedPerMin = 40_000 };
+        IlsCensus.Suggest(a, false);
+        Check("supply: can make more than its ILS carry -> ILS-limited", a.Limit == SupplyLimit.Ils, a.Limit.ToString());
+        Check("supply: 40k of 56k = 71% -> OK now, no +ILS yet (demand is the limit)", Math.Abs(a.LoadShare - 40.0 / 56) < 1e-9 && a.Verdict.StartsWith("OK now") && a.SuggestedExtraIls == 0, a.Verdict);
+        var a2 = new SupplyRow { SupplyIls = 4, ExportPerMin = 90_000, CarryPerMin = 56_000, CarryPerIlsPerMin = 14_000, ShippedPerMin = 30_000 };
+        IlsCensus.Suggest(a2, true);
+        Check("supply: a short item alone doesn't make a planet 'near its limit'", a2.SuggestedExtraIls == 0 && a2.Verdict.StartsWith("OK now"), a2.Verdict);
+        // ILS can carry 120k, it can export 45k: throughput maximized
+        var b = new SupplyRow { SupplyIls = 8, ExportPerMin = 45_000, CarryPerMin = 120_000, CarryPerIlsPerMin = 15_000, ShippedPerMin = 40_000 };
+        IlsCensus.Suggest(b, true);
+        Check("supply: ILS carry everything it can export -> throughput maximized, no +ILS", b.Limit == SupplyLimit.Throughput && b.SuggestedExtraIls == 0 && b.Verdict.StartsWith("Throughput maximized. More ILS won't help."), b.Verdict);
+        // near the limit: 50k of 56k
+        var c = new SupplyRow { SupplyIls = 4, ExportPerMin = 90_000, CarryPerMin = 56_000, CarryPerIlsPerMin = 14_000, ShippedPerMin = 50_000 };
+        IlsCensus.Suggest(c, false);
+        Check("supply: 89% of carry -> near its ILS limit", c.Verdict.StartsWith("Near its ILS limit"), c.Verdict);
+        Check("supply: +ILS = gap / carry per ILS, rounded up (34k / 14k = 3)", c.SuggestedExtraIls == 3, c.SuggestedExtraIls.ToString());
+        // the same near-limit planet, but the item isn't short and the other suppliers have plenty of room
+        var c2 = new SupplyRow { SupplyIls = 4, ExportPerMin = 90_000, CarryPerMin = 56_000, CarryPerIlsPerMin = 14_000, ShippedPerMin = 50_000 };
+        IlsCensus.Suggest(c2, false);
+        var idle = new SupplyRow { SupplyIls = 40, ExportPerMin = 900_000, CarryPerMin = 600_000, CarryPerIlsPerMin = 15_000, ShippedPerMin = 60_000 };
+        IlsCensus.Suggest(idle, false);
+        IlsCensus.ApplyItemNeed(new System.Collections.Generic.List<SupplyRow> { c2, idle }, false);
+        Check("supply: not short and suppliers together at 17% -> no +ILS anywhere", c2.SuggestedExtraIls == 0 && idle.SuggestedExtraIls == 0 && c2.Verdict.Contains("won't help now"), c2.Verdict);
+        var c3 = new SupplyRow { SupplyIls = 4, ExportPerMin = 90_000, CarryPerMin = 56_000, CarryPerIlsPerMin = 14_000, ShippedPerMin = 50_000 };
+        IlsCensus.Suggest(c3, true);
+        IlsCensus.ApplyItemNeed(new System.Collections.Generic.List<SupplyRow> { c3, new SupplyRow { CarryPerMin = 600_000, ShippedPerMin = 60_000 } }, true);
+        Check("supply: short somewhere -> near-limit planet keeps its +ILS", c3.SuggestedExtraIls == 3, c3.SuggestedExtraIls.ToString());
+        var d = new SupplyRow { SupplyIls = 4, ExportPerMin = double.NaN, CarryPerMin = 56_000 };
+        IlsCensus.Suggest(d, true);
+        Check("supply: unknown export -> measuring, no suggestion", d.Limit == SupplyLimit.Unknown && d.SuggestedExtraIls == 0);
     }
 
     private static void TripTimes()
