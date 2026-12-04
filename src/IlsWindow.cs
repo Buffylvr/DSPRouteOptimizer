@@ -38,7 +38,7 @@ namespace RouteOptimizer
         private static string confirmButton;
         private static object confirmOwner;
 
-        private static GUIStyle wrap, small, warnSmall, title, done, listButton, listButtonSel;
+        private static GUIStyle wrap, small, warnSmall, title, done, listButton, listButtonSel, badge;
         private static bool showIgnored;
         private static int justIgnored; // the item whose "Don't alarm" was just ticked: stays listed until another item is picked
 
@@ -119,6 +119,15 @@ namespace RouteOptimizer
             done.normal.textColor = new Color(0.45f, 0.95f, 0.55f, 1f);
             listButton = new GUIStyle(GUI.skin.button) { wordWrap = true, alignment = TextAnchor.MiddleLeft };
             listButtonSel = new GUIStyle(GameSkin.SelectedButton) { wordWrap = true, alignment = TextAnchor.MiddleLeft };
+            badge = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight, fontSize = GUI.skin.label.fontSize + 3, padding = new RectOffset(0, 8, 0, 0) };
+            badge.normal.textColor = new Color(0.45f, 0.95f, 0.55f, 1f);
+        }
+
+        /// <summary>A friendly green "!" at the right end of the control just drawn: something useful to look at there.</summary>
+        private static void Badge(string tip)
+        {
+            Rect r = GUILayoutUtility.GetLastRect();
+            GUI.Label(r, new GUIContent("!", tip), badge);
         }
 
         /// <summary>Shortages in list order: ignored items last, and only when "Show ignored items" is ticked (or the one just ignored, until another item is picked or the box is used).</summary>
@@ -311,7 +320,9 @@ namespace RouteOptimizer
             GUILayout.BeginHorizontal();
             string shortTab = L.T("Shortages", "短缺"), supplyTab = L.T("Supply planets", "供应星球");
             if (GUILayout.Button(shortTab, tab == 0 ? GameSkin.SelectedButton : GUI.skin.button, GUILayout.Width(ButtonW(shortTab) + 20))) { tab = 0; ClearConfirm(); }
-            if (GUILayout.Button(supplyTab, tab == 1 ? GameSkin.SelectedButton : GUI.skin.button, GUILayout.Width(ButtonW(supplyTab) + 20))) { tab = 1; ClearConfirm(); }
+            int extraIls = report == null ? 0 : report.Supply.Values.Sum(SuggestedTotal);
+            if (GUILayout.Button(supplyTab, tab == 1 ? GameSkin.SelectedButton : GUI.skin.button, GUILayout.Width(ButtonW(supplyTab) + (extraIls > 0 ? 34 : 20)))) { tab = 1; ClearConfirm(); }
+            if (extraIls > 0) Badge(L.T("Some supply planets would ship more with more ILS", "有供应星球增加物流站后可运出更多"));
             int readyRoutes = report == null ? 0 : report.RouteSuggestions.Count(s => s.Ready) + report.StaleRoutes.Count(s => s.Ready);
             string routeTab = readyRoutes > 0 ? L.T($"Route review ({readyRoutes})", $"航线检查（{readyRoutes}）") : L.T("Route review", "航线检查");
             if (GUILayout.Button(routeTab, tab == 3 ? GameSkin.SelectedButton : GUI.skin.button, GUILayout.Width(ButtonW(routeTab) + 20))) { tab = 3; ClearConfirm(); }
@@ -466,6 +477,7 @@ namespace RouteOptimizer
                 showIgnored = GameSkin.Toggle(showIgnored, L.T($"Show ignored items ({ignoredCount})", $"显示已忽略的物品（{ignoredCount}）"), GUILayout.ExpandWidth(false));
                 if (showIgnored != was) justIgnored = 0;
             }
+            DrawCollectorsOffMarks(report);
             GUILayout.EndVertical();
         }
 
@@ -511,6 +523,7 @@ namespace RouteOptimizer
             if (ig != ignored)
             {
                 if (ig) IlsAlarm.IgnoredItems.Add(item.ItemId); else IlsAlarm.IgnoredItems.Remove(item.ItemId);
+                if (ig) IlsAlarm.DropFromNotice(item.ItemId); // off the notice at once, not at the next report
                 justIgnored = ig ? item.ItemId : 0;
             }
 
@@ -518,8 +531,9 @@ namespace RouteOptimizer
             {
                 GUILayout.Space(6);
                 GUILayout.Label(L.T("Supply side", "供应方"), title);
-                var saturated = sup.Planets.Where(p => p.Saturated && !IlsActions.NoRoomPlanets.Contains(p.PlanetId)).ToList();
-                var noRoom = sup.Planets.Where(p => p.Saturated && IlsActions.NoRoomPlanets.Contains(p.PlanetId)).ToList();
+                bool noIlsItem = IlsActions.NoIlsItems.Contains(item.ItemId);
+                var saturated = sup.Planets.Where(p => p.Saturated && !noIlsItem && !IlsActions.NoRoomPlanets.Contains(p.PlanetId)).ToList();
+                var noRoom = sup.Planets.Where(p => p.Saturated && !noIlsItem && IlsActions.NoRoomPlanets.Contains(p.PlanetId)).ToList();
                 int idle = sup.Planets.Count(p => p.AllShipsOutPct < 50);
                 if (saturated.Count > 0)
                 {
@@ -527,6 +541,10 @@ namespace RouteOptimizer
                         + string.Join(L.T(", ", "，"), saturated.Take(8).Select(p => string.Format(CultureInfo.InvariantCulture, L.T("{0} ({1}, {2:0}% full, ships all out {3:0}%)", "{0}（{1}，{2:0}% 满，运输船全部外出 {3:0}%）"),
                             IlsCensus.PlanetName(p.PlanetId), IlsCensus.StationsText(p.Stations, p.Collectors), p.FillPct, p.AllShipsOutPct)))
                         + L.T($". More {item.Name} supply ILS there would ship more. {idle}/{sup.Planets.Count} supplier planets still have idle ships.", $"。在那里增加 {item.Name} 供应站可以运出更多。{idle}/{sup.Planets.Count} 个供应星球仍有空闲运输船。"), wrap);
+                }
+                else if (noIlsItem && sup.Planets.Any(p => p.Saturated))
+                {
+                    GUILayout.Label(L.T($"Some suppliers are short of shipping capacity, but {item.Name} is marked \"Don't suggest more ILS\" in Supply planets.", $"部分供应星球运力不足，但 {item.Name} 已在“供应星球”中标记为“不再建议增加站点”。"), wrap);
                 }
                 else if (noRoom.Count > 0)
                 {
@@ -575,6 +593,8 @@ namespace RouteOptimizer
             {
                 GUILayout.Label(L.T("No shipments on the way were seen.", "未发现在途货物。"), small);
             }
+            GUILayout.Label(L.T("Starved ILS (number as in the station window): ", "断供的站（编号同站点窗口）：") + StationList(p.StarvedStations), small);
+            DrawCollectorsOff(p, item, planet);
 
             // Same-planet supply first: no interstellar trip at all.
             if (p.Local != null && p.Local.NotLocalDemand.Count > 0)
@@ -685,6 +705,97 @@ namespace RouteOptimizer
                     });
             }
         }
+
+        private const int MaxListedStations = 12;
+
+        private static string StationNo(StationSlot s) => "#" + s.PlanetId.ToString(CultureInfo.InvariantCulture) + "-" + s.StationId.ToString(CultureInfo.InvariantCulture);
+
+        private static string StationList(List<StationSlot> list) =>
+            string.Join(L.T(", ", "，"), list.Take(MaxListedStations).Select(StationNo))
+            + (list.Count > MaxListedStations ? L.T($" and {list.Count - MaxListedStations} more", $" 等另外 {list.Count - MaxListedStations} 个") : "");
+
+        /// <summary>
+        /// Starved Hydrogen/Deuterium ILS with Orbital Collector off: say whether it is one, some or all of them, and let
+        /// the player mark them (one ILS, or every collectors-off ILS on the planet) as off on purpose.
+        /// </summary>
+        private static void DrawCollectorsOff(PlanetAdvice p, ItemShortage item, string planet)
+        {
+            if (p.CollectorsOff.Count == 0)
+            {
+                return;
+            }
+            int n = p.CollectorsOff.Count;
+            string which = n == p.StarvedSlots
+                ? (n == 1
+                    ? L.T("The starved ILS has Orbital Collector switched off", "这个断供的站关闭了轨道采集器")
+                    : L.T($"All {n} starved ILS have Orbital Collector switched off", $"全部 {n} 个断供的站都关闭了轨道采集器"))
+                : L.T($"{n} of the {p.StarvedSlots} starved ILS {(n == 1 ? "has" : "have")} Orbital Collector switched off", $"{p.StarvedSlots} 个断供的站中有 {n} 个关闭了轨道采集器");
+            GUILayout.Label(which + L.T($" ({StationList(p.CollectorsOff)}): {(n == 1 ? "it doesn't" : "they don't")} fetch {item.Name} from gas giant collectors, only from planet ILS. "
+                + $"If that is an accident, switch Orbital Collector on in the station window. If it is deliberate (to use locally made {item.Name} first while another ILS takes collector supply), "
+                + "tick below: marked ILS are left out of shortages and the alarm while their Orbital Collector stays off.",
+                $"（{StationList(p.CollectorsOff)}）：只从星球物流站获取 {item.Name}，不从气态巨星采集器获取。如果是误操作，请在站点窗口中打开轨道采集器。"
+                + $"如果是有意为之（优先使用本地生产的 {item.Name}，由另一个站从采集器取货），请在下方勾选：已标记的站在轨道采集器保持关闭期间不计入短缺和警报。"), wrap);
+            foreach (StationSlot s in p.CollectorsOff.Take(MaxListedStations).ToList())
+            {
+                var key = (s.PlanetId, s.StationId, s.ItemId);
+                bool on = IlsActions.CollectorsOffIls.Contains(key);
+                bool nv = GameSkin.Toggle(on, L.T($"ILS {StationNo(s)}: Orbital Collector off on purpose for {item.Name}", $"站 {StationNo(s)}：有意关闭 {item.Name} 的轨道采集器"), GUILayout.ExpandWidth(false));
+                if (nv != on)
+                {
+                    if (nv) IlsActions.CollectorsOffIls.Add(key); else IlsActions.CollectorsOffIls.Remove(key);
+                    if (nv) IlsActions.Queue(IlsCensus.ApplyCollectorsOffMarks); // off the window and the notice now
+                }
+            }
+            var pk = (p.PlanetId, p.ItemId);
+            bool all = IlsActions.CollectorsOffPlanets.Contains(pk);
+            bool av = GameSkin.Toggle(all, L.T($"All ILS on {planet} with Orbital Collector off: off on purpose for {item.Name}", $"{planet} 上所有关闭轨道采集器的站：有意关闭 {item.Name}"), GUILayout.ExpandWidth(false));
+            if (av != all)
+            {
+                if (av) IlsActions.CollectorsOffPlanets.Add(pk); else IlsActions.CollectorsOffPlanets.Remove(pk);
+                if (av) IlsActions.Queue(IlsCensus.ApplyCollectorsOffMarks); // off the window and the notice now
+            }
+        }
+
+        private static bool showCollectorsOffMarks;
+
+        /// <summary>Under the item list: what is marked "collectors off on purpose", with a way to unmark it.</summary>
+        private static void DrawCollectorsOffMarks(IlsReport report)
+        {
+            int marks = IlsActions.CollectorsOffIls.Count + IlsActions.CollectorsOffPlanets.Count;
+            if (marks == 0)
+            {
+                return;
+            }
+            int hidden = report.HiddenCollectorsOff.Values.Sum();
+            showCollectorsOffMarks = GameSkin.Toggle(showCollectorsOffMarks,
+                L.T($"Collectors off on purpose ({hidden} ILS left out)", $"有意关闭轨道采集器（{hidden} 个站不计入）"), GUILayout.ExpandWidth(false));
+            if (!showCollectorsOffMarks)
+            {
+                return;
+            }
+            foreach (var pk in IlsActions.CollectorsOffPlanets.OrderBy(k => k.planet).ThenBy(k => k.item).ToList())
+            {
+                report.HiddenCollectorsOff.TryGetValue(pk, out int h);
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(L.T($"{IlsCensus.PlanetName(pk.planet)}, all ILS, {IlsCensus.ItemName(pk.item)} ({h} left out)", $"{IlsCensus.PlanetName(pk.planet)}，全部站，{IlsCensus.ItemName(pk.item)}（{h} 个不计入）"), small);
+                if (GUILayout.Button(L.T("Unmark", "取消标记"), GUILayout.ExpandWidth(false)))
+                {
+                    IlsActions.CollectorsOffPlanets.Remove(pk);
+                }
+                GUILayout.EndHorizontal();
+            }
+            foreach (var k in IlsActions.CollectorsOffIls.OrderBy(k => k.planet).ThenBy(k => k.station).ToList())
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(L.T($"{IlsCensus.PlanetName(k.planet)} ILS #{k.planet}-{k.station}, {IlsCensus.ItemName(k.item)}", $"{IlsCensus.PlanetName(k.planet)} 站 #{k.planet}-{k.station}，{IlsCensus.ItemName(k.item)}"), small);
+                if (GUILayout.Button(L.T("Unmark", "取消标记"), GUILayout.ExpandWidth(false)))
+                {
+                    IlsActions.CollectorsOffIls.Remove(k);
+                }
+                GUILayout.EndHorizontal();
+            }
+        }
+
 
         // ---------------------------------------------------------------- route review tab
 
@@ -826,13 +937,19 @@ namespace RouteOptimizer
 
         private static int SuggestedTotal(List<SupplyRow> rows) => rows.Sum(r => r.SuggestedExtraIls);
 
+        private static bool showNoIlsItems;
+
         private static void DrawSupplyItemList(IlsReport report)
         {
             GUILayout.BeginVertical(GUILayout.Width(210), GUILayout.ExpandHeight(true));
             GUILayout.Label(L.T("Items shipped by ILS", "星际物流运输的物品"), GameSkin.Header);
             supplyItemScroll = GUILayout.BeginScrollView(supplyItemScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUILayout.ExpandHeight(true));
+            // items marked "don't suggest more ILS" leave the list, unless shown on purpose (to unmark them)
+            int hiddenItems = report.Supply.Keys.Count(k => IlsActions.NoIlsItems.Contains(k));
             var items = report.Supply
-                .OrderByDescending(kv => report.Shortages.Any(x => x.ItemId == kv.Key))
+                .Where(kv => showNoIlsItems || !IlsActions.NoIlsItems.Contains(kv.Key))
+                .OrderBy(kv => IlsActions.NoIlsItems.Contains(kv.Key) ? 1 : 0)
+                .ThenByDescending(kv => report.Shortages.Any(x => x.ItemId == kv.Key))
                                 .ThenByDescending(kv => SuggestedTotal(kv.Value))
                 .ThenByDescending(kv => kv.Value.Sum(r => double.IsNaN(r.ShippedPerMin) ? 0 : r.ShippedPerMin))
                 .ToList();
@@ -840,15 +957,20 @@ namespace RouteOptimizer
             {
                 int extra = SuggestedTotal(kv.Value);
                 bool sel = kv.Key == selectedSupplyItem;
-                string label = IlsCensus.ItemName(kv.Key) + L.T($"\n  {kv.Value.Count} planets", $"\n  {kv.Value.Count} 个星球") + (extra > 0 ? L.T($" · +{extra} ILS would help", $" · +{extra} 个站有帮助") : "");
+                string label = IlsCensus.ItemName(kv.Key) + (IlsActions.NoIlsItems.Contains(kv.Key) ? L.T(" (no more ILS)", "（不再增加站点）") : "") + L.T($"\n  {kv.Value.Count} planets", $"\n  {kv.Value.Count} 个星球") + (extra > 0 ? L.T($" · +{extra} ILS would help", $" · +{extra} 个站有帮助") : "");
                 if (GUILayout.Button(label, sel ? listButtonSel : listButton))
                 {
                     selectedSupplyItem = kv.Key;
                 }
+                if (extra > 0) Badge("");
             }
             GUILayout.EndScrollView();
+            if (hiddenItems > 0)
+            {
+                showNoIlsItems = GameSkin.Toggle(showNoIlsItems, L.T($"Show \"no more ILS\" items ({hiddenItems})", $"显示“不再增加站点”的物品（{hiddenItems}）"), GUILayout.ExpandWidth(false));
+            }
             GUILayout.EndVertical();
-            if (!report.Supply.ContainsKey(selectedSupplyItem) && items.Count > 0)
+            if (!items.Any(kv => kv.Key == selectedSupplyItem) && items.Count > 0)
             {
                 selectedSupplyItem = items[0].Key;
             }
@@ -872,6 +994,13 @@ namespace RouteOptimizer
             }
             string name = IlsCensus.ItemName(selectedSupplyItem);
             GUILayout.Label(L.T($"{name}: supplier planets", $"{name}：供应星球"), GameSkin.Header);
+            bool noIls = IlsActions.NoIlsItems.Contains(selectedSupplyItem);
+            bool niv = GameSkin.Toggle(noIls, L.T($"Don't suggest more ILS for {name} (any planet)", $"不再建议为 {name} 增加站点（所有星球）"), GUILayout.ExpandWidth(false));
+            if (niv != noIls)
+            {
+                if (niv) IlsActions.NoIlsItems.Add(selectedSupplyItem); else IlsActions.NoIlsItems.Remove(selectedSupplyItem);
+                IlsCensus.Reapply(report); // at once, not at the next report
+            }
             GUILayout.Label(L.T("Per minute, over the last game minute. \"Can export\" is the game's max production at your current research "
                 + "(the Production stats figure, so it rises with Vein Utilization) minus what the planet uses itself. \"ILS can carry\" is an "
                 + "estimate of the most its supply ILS can move: its vessels not busy with other items, full loads, at your current vessel "

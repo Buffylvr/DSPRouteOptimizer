@@ -39,6 +39,10 @@ internal static class Program
         IlsActions.LocalChanges.Add(new IlsActions.LocalChange { PlanetId = 101, StationId = 5, Gid = 77, Slot = 2, ItemId = 1006, PreviousLocal = ELogisticStorage.Supply });
         IlsActions.DisabledRoutes.Add((101, 2304, 1006));
         IlsActions.Dismissed.Add(IlsActions.DismissKey(101, 1006, 2304));
+        IlsActions.NoRoomPlanets.Add(4242);
+        IlsActions.CollectorsOffIls.Add((5402, 12, 1121));
+        IlsActions.CollectorsOffPlanets.Add((104, 1120));
+        IlsActions.NoIlsItems.Add(5201);
     }
 
     private static void CheckSettings(string what)
@@ -51,6 +55,17 @@ internal static class Program
         Check(what + ": switched-off routes and dismissed suggestions",
             IlsActions.DisabledRoutes.Count == 1 && IlsActions.DisabledRoutes[0] == (101, 2304, 1006)
             && IlsActions.Dismissed.Count == 1 && IlsActions.Dismissed.Contains(IlsActions.DismissKey(101, 1006, 2304)));
+        Check(what + ": no-room planets and collectors-off marks",
+            IlsActions.NoRoomPlanets.SetEquals(new[] { 4242 })
+            && IlsActions.CollectorsOffIls.Count == 1 && IlsActions.CollectorsOffIls.Contains((5402, 12, 1121))
+            && IlsActions.CollectorsOffPlanets.Count == 1 && IlsActions.CollectorsOffPlanets.Contains((104, 1120)));
+        Check(what + ": collectors-off mark matches one ILS, or every ILS on a marked planet, for that item only",
+            IlsActions.CollectorsOffOnPurpose(5402, 12, 1121) && !IlsActions.CollectorsOffOnPurpose(5402, 13, 1121)
+            && !IlsActions.CollectorsOffOnPurpose(5402, 12, 1120)
+            && IlsActions.CollectorsOffOnPurpose(104, 1, 1120) && IlsActions.CollectorsOffOnPurpose(104, 99, 1120) && !IlsActions.CollectorsOffOnPurpose(104, 1, 1121));
+        Check(what + ": items marked 'no more ILS'", IlsActions.NoIlsItems.SetEquals(new[] { 5201 }));
+        Check(what + ": only Hydrogen and Deuterium can be marked",
+            IlsActions.CollectorsOffItems.SetEquals(new[] { 1120, 1121 }));
     }
 
     private static void SaveRoundTrip()
@@ -142,6 +157,11 @@ internal static class Program
         IlsCensus.Suggest(e, true);
         Check("supply: planet marked 'no room' -> no +ILS", e.SuggestedExtraIls == 0 && e.Verdict.StartsWith("Marked: no room"), e.Verdict);
         IlsActions.NoRoomPlanets.Remove(4242);
+        e.ItemId = 5201;
+        IlsActions.NoIlsItems.Add(5201);
+        IlsCensus.Suggest(e, true);
+        Check("supply: item marked 'no more ILS' -> no +ILS", e.SuggestedExtraIls == 0 && e.Verdict.StartsWith("Marked: no more ILS"), e.Verdict);
+        IlsActions.NoIlsItems.Remove(5201);
         IlsCensus.Suggest(e, true);
         Check("supply: unmarked again -> +3 ILS back", e.SuggestedExtraIls == 3, e.SuggestedExtraIls.ToString());
         // a gas giant with only orbital collectors: no vessels of its own, never +ILS

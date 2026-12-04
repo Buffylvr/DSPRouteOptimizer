@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.1
+- Ticking "Don't alarm for this item" takes the item off the shortage notice at once (the notice goes away if it
+  was the only one), instead of at the next report.
+- Starved planets list their starved ILS by the number the game's station window shows (#planet-station).
+- New cause "orbital collectors off" (Hydrogen, Deuterium): the ILS runs dry with nothing on the way while gas giant
+  collectors have stock, and its Orbital Collector setting is off. The details say whether one, some or all of the
+  starved ILS have it off.
+- Mark such ILS as off on purpose, one at a time or all on a planet: they are left out of shortages and the alarm
+  while their Orbital Collector stays off. Saved with the game; listed under the item list to unmark.
+- A green "!" on the Supply planets tab, and on each item in its list, when a planet would ship more with more ILS.
+- "Don't suggest more ILS for <item> (any planet)" in Supply planets: no +ILS suggestions for that item anywhere,
+  separate from a planet's "No room for more ILS". Marked items leave the item list; "Show 'no more ILS' items"
+  under the list brings them back to unmark. Saved with the game.
+
 ## 1.1.0
 - Snooze hides the shortage notice entirely; the window shows the time left and an Unsnooze button.
 - Scrolling the mouse wheel over the window no longer zooms the game camera behind it.

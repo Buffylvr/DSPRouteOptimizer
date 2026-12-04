@@ -62,6 +62,12 @@ namespace RouteOptimizer
             }
             quietUntil[itemId] = GameMain.gameTick + (long)(FixQuietMinutes * 60 * 60);
             quietEnded.Remove(itemId);
+            DropFromNotice(itemId);
+        }
+
+        /// <summary>Take an item off the notice now (ignored, or a fix applied); the notice goes away if it was the last one.</summary>
+        public static void DropFromNotice(int itemId)
+        {
             if (Raised.RemoveAll(s => s.ItemId == itemId) > 0)
             {
                 WorstPlanet.Remove(itemId);

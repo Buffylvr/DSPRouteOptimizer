@@ -38,6 +38,7 @@ namespace RouteOptimizer
             public readonly int[] Cause = new int[DryCauses.Count];
             public ERemoteRoutePriority Priority;
             public Dictionary<int, int> Sources;
+            public bool CollectorsOff; // Orbital Collector is off on this ILS (last sample; Hydrogen/Deuterium only)
         }
 
         private sealed class SupplierStat
@@ -53,7 +54,7 @@ namespace RouteOptimizer
 
         private sealed class SupplyAgg
         {
-            public int Shippable;
+            public int Shippable, CollectorShippable;
         }
 
         private static readonly Dictionary<long, SlotStat> slots = new Dictionary<long, SlotStat>();
@@ -66,6 +67,8 @@ namespace RouteOptimizer
         private static readonly Dictionary<(long, int), (long first, long last)> slotAge = new Dictionary<(long, int), (long, long)>();
         private static bool firstSample = true;
         private static int youngSlots;
+        // per (planet, item): ILS left out in the last sample because they are marked "collectors off on purpose"
+        private static Dictionary<(int, int), int> hiddenCollectorsOff = new Dictionary<(int, int), int>();
         private static readonly Dictionary<int, int> slotCap = new Dictionary<int, int>();
         private static Dictionary<int, SupplyAgg> supply = new Dictionary<int, SupplyAgg>();
         private static readonly Dictionary<int, long> lastProduced = new Dictionary<int, long>();
@@ -96,6 +99,7 @@ namespace RouteOptimizer
             slotAge.Clear();
             firstSample = true;
             youngSlots = 0;
+            hiddenCollectorsOff = new Dictionary<(int, int), int>();
             lastSampleTick = windowStartTick = lastReportTick = -1;
             samples = 0;
             failed = false;
@@ -197,6 +201,7 @@ namespace RouteOptimizer
                     if (Shippable(st, minLoad))
                     {
                         a.Shippable++;
+                        if (sc.isCollector) a.CollectorShippable++;
                     }
                     if (sc.isStellar)
                     {
@@ -238,6 +243,7 @@ namespace RouteOptimizer
 
             // Pass 2: demand.
             int youngSlotsNow = 0;
+            var hiddenNow = new Dictionary<(int, int), int>();
             for (int gid = 1; gid < gt.stationCursor && gid < pool.Length; gid++)
             {
                 StationComponent sc = pool[gid];
@@ -265,6 +271,14 @@ namespace RouteOptimizer
                         youngSlotsNow++;
                         continue;
                     }
+                    bool collectorsOff = sc.isStellar && !sc.includeOrbitCollector && IlsActions.CollectorsOffItems.Contains(st.itemId);
+                    if (collectorsOff && IlsActions.CollectorsOffOnPurpose(sc.planetId, sc.id, st.itemId))
+                    {
+                        // the player marked it: it gets this item from planet ILS on purpose, so it is not a shortage
+                        hiddenNow.TryGetValue((sc.planetId, st.itemId), out int h);
+                        hiddenNow[(sc.planetId, st.itemId)] = h + 1;
+                        continue;
+                    }
                     if (!slots.TryGetValue(key, out SlotStat slot) || slot.ItemId != st.itemId)
                     {
                         slot = new SlotStat { ItemId = st.itemId, Gid = gid, StationId = sc.id, Slot = s, PlanetId = sc.planetId };
@@ -272,6 +286,7 @@ namespace RouteOptimizer
                     }
                     slot.Samples++;
                     slot.Priority = sc.routePriority;
+                    slot.CollectorsOff = collectorsOff;
                     if (st.count >= Math.Max(1, st.max / 50))
                     {
                         continue;
@@ -289,7 +304,7 @@ namespace RouteOptimizer
                     }
                     else if (incoming == 0)
                     {
-                        cause = DryCause.NotDispatched;
+                        cause = collectorsOff && sup.CollectorShippable > 0 ? DryCause.CollectorsOff : DryCause.NotDispatched;
                     }
                     else if (sc.idleShipCount == 0)
                     {
@@ -304,6 +319,7 @@ namespace RouteOptimizer
             }
 
             youngSlots = youngSlotsNow;
+            hiddenCollectorsOff = hiddenNow;
             firstSample = false;
 
             // Pass 3: where shipments come from. A working ship carries one item between its own station and
@@ -413,6 +429,7 @@ namespace RouteOptimizer
         private static IlsReport BuildReport(GameData data, long tick)
         {
             var report = new IlsReport { Tick = tick, Samples = samples, NewSlotsWaiting = youngSlots };
+            foreach (var kv in hiddenCollectorsOff) report.HiddenCollectorsOff[kv.Key] = kv.Value;
             GalaxyData galaxy = GameMain.galaxy;
             GalacticTransport gt = data.galacticTransport;
 
@@ -577,6 +594,12 @@ namespace RouteOptimizer
             };
             long[] causes = new long[DryCauses.Count];
             var sources = new Dictionary<int, int>();
+            foreach (SlotStat s in group.OrderBy(s => s.StationId))
+            {
+                var ss = new StationSlot { Gid = s.Gid, PlanetId = s.PlanetId, StationId = s.StationId, Slot = s.Slot, ItemId = s.ItemId };
+                adv.StarvedStations.Add(ss);
+                if (s.CollectorsOff) adv.CollectorsOff.Add(ss);
+            }
             foreach (SlotStat s in group)
             {
                 for (int c = 0; c < DryCauses.Count; c++) causes[c] += s.Cause[c];
@@ -850,9 +873,66 @@ namespace RouteOptimizer
                 r.Verdict = L.T($"Marked: no room for more ILS on this planet. Its ILS can carry about {Num(r.CarryPerMin)}/min of the {Num(r.ExportPerMin)}/min it could export.",
                     $"已标记：此星球没有空间再放置星际物流站。其站点约可运出 {Num(r.CarryPerMin)}/分钟，可运出产能为 {Num(r.ExportPerMin)}/分钟。");
             }
+            if (r.SuggestedExtraIls > 0 && IlsActions.NoIlsItems.Contains(r.ItemId))
+            {
+                // the player marked the item: no more ILS wanted for it, on any planet
+                r.SuggestedExtraIls = 0;
+                r.Verdict = L.T($"Marked: no more ILS wanted for this item. Its ILS can carry about {Num(r.CarryPerMin)}/min of the {Num(r.ExportPerMin)}/min it could export.",
+                    $"已标记：此物品不再需要更多站点。其站点约可运出 {Num(r.CarryPerMin)}/分钟，可运出产能为 {Num(r.ExportPerMin)}/分钟。");
+            }
         }
 
-        /// <summary>Re-run the supply verdicts of a report (after the player marks or unmarks a planet).</summary>
+        /// <summary>
+        /// ILS were just marked "collectors off on purpose": take them out now, not at the next report. Drops their
+        /// samples from the running window, removes them from the latest report's starved planets, drops items left
+        /// with no starved planet from the shortages, and takes those off the notice.
+        /// </summary>
+        public static void ApplyCollectorsOffMarks()
+        {
+            foreach (long k in slots.Where(kv => kv.Value.CollectorsOff && IlsActions.CollectorsOffOnPurpose(kv.Value.PlanetId, kv.Value.StationId, kv.Value.ItemId))
+                         .Select(kv => kv.Key).ToList())
+            {
+                slots.Remove(k);
+            }
+            IlsReport report = Latest;
+            if (report == null)
+            {
+                return;
+            }
+            var touched = new HashSet<int>();
+            foreach (PlanetAdvice p in report.Planets.ToList())
+            {
+                var marked = p.CollectorsOff.Where(s => IlsActions.CollectorsOffOnPurpose(s.PlanetId, s.StationId, s.ItemId)).ToList();
+                if (marked.Count == 0)
+                {
+                    continue;
+                }
+                touched.Add(p.ItemId);
+                foreach (StationSlot s in marked)
+                {
+                    p.CollectorsOff.Remove(s);
+                    p.StarvedStations.Remove(s);
+                }
+                p.StarvedSlots -= marked.Count;
+                report.HiddenCollectorsOff.TryGetValue((p.PlanetId, p.ItemId), out int h);
+                report.HiddenCollectorsOff[(p.PlanetId, p.ItemId)] = h + marked.Count;
+                if (p.StarvedSlots <= 0)
+                {
+                    report.Planets.Remove(p);
+                }
+            }
+            foreach (int item in touched)
+            {
+                if (!report.Planets.Any(p => p.ItemId == item))
+                {
+                    // nothing else starved for it: it was only the marked ILS
+                    report.Shortages.RemoveAll(s => s.ItemId == item);
+                    IlsAlarm.DropFromNotice(item);
+                }
+            }
+        }
+
+        /// <summary>Re-run the supply verdicts of a report (after the player marks or unmarks a planet or an item).</summary>
         public static void Reapply(IlsReport report)
         {
             if (report == null) return;
