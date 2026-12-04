@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.0
+- Snooze hides the shortage notice entirely; the window shows the time left and an Unsnooze button.
+- Scrolling the mouse wheel over the window no longer zooms the game camera behind it.
+- The shortage notice can be dragged anywhere on screen; the spot is saved and kept from game to game.
+  Double-click it to put it back.
+- New ILS demand slots (newly built, or newly set to an item) wait 10 game minutes before they count as short,
+  so pasting a big blueprint on a new planet no longer fills the Shortages tab and sets off the alarm
+  (`ILS.NewIlsGraceMinutes`).
+- Orbital collectors on gas giants count as suppliers of hydrogen, deuterium and fire ice: they are offered as nearer
+  sources for short planets and in Route review, show in Supply planets ("OC"), and routes to them are no longer
+  listed as "neither planet supplies it any more".
+- Setting a route or local receive for an item from the window takes it off the shortage notice at once and keeps it
+  out of the alarm for 10 game minutes while its ILS catch up. Still short after that: it alarms again at once.
+- Supply planets: tick "No room for more ILS on this planet" to stop suggesting more ILS there (for every item).
+  Saved with the game.
+
 ## 1.0.0
 - First release.
 - **Shortages** (left Ctrl + left Shift + I): which items' ILS ran dry (1% overall, or any single ILS 10%+),

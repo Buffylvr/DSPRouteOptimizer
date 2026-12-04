@@ -128,8 +128,27 @@ Set at the top of the window. It shows a notice, with sound, after two game minu
 - an item's ILS dry more than 5% of the time across the cluster, or
 - one planet's starved ILS of it dry 25% of the time or more.
 
-The notice names the worst planet and has **Open Route Optimizer** and **Snooze** buttons. Both thresholds can be
+The notice names the worst planet and has **Open Route Optimizer** and **Snooze** buttons. Snooze hides the
+notice entirely; while snoozed, the top of the window shows the time left and an **Unsnooze** button. Both thresholds can be
 changed. To ignore an item, tick "Don't alarm for this item".
+
+**No room for more ILS:** in Supply planets, tick "No room for more ILS on this planet" under a planet that has no
+space left. It stops suggesting more ILS there, for every item, and is saved with the game. Untick it to get
+suggestions back.
+
+**Orbital collectors** on gas giants count as suppliers (hydrogen, deuterium, fire ice, ...). They have no vessels
+of their own: the planets that ask for the item fetch it with their vessels, so they never run out of ships.
+
+**After a fix:** when you set a route or local receive for an item from the window, it leaves the notice at once and
+stays out of the alarm for 10 game minutes while its ILS catch up. If it is still short after that, it alarms again
+straight away.
+
+**Moving the notice:** drag it by its body to anywhere on screen. The spot is saved and kept from game to game.
+Double-click the notice to put it back at the top centre.
+
+**New ILS wait before they count:** an ILS demand slot that is newly built, or newly set to an item, is left out of
+shortages and the alarm for its first 10 game minutes (`ILS.NewIlsGraceMinutes`). A planet just pasted from a
+blueprint can fill up without setting off the alarm. ILS already there when a save loads count at once.
 
 ## Settings
 
@@ -139,7 +158,9 @@ In `BepInEx/config/buffylvr.dsp.routeoptimizer.cfg`:
 |---|---|---|
 | `UI.WindowHotkey` | Left Ctrl + Left Shift + I | Opens and closes the window. |
 | `UI.Scale` | 1 | Size of the window and the notice. |
+| `UI.NoticePosition` | (empty) | Where you dragged the notice. Empty: top centre. |
 | `ILS.Enabled` | true | Watch interstellar logistics. Reads every ILS once a game second. |
+| `ILS.NewIlsGraceMinutes` | 10 | Game minutes a new ILS demand slot is left out of shortages and the alarm. 0 = no wait. |
 | `ILS.WindowSeconds` | 60 | Length of one measuring window in game seconds; results and the alarm update once per window. |
 | `Sound.AlarmVolumePercent` | 50 | Volume of the shortage alarm sound. |
 | `Sound.PlayWithSoundOff` | true | Play the alarm even when the game's master or effects volume is down or off. |
@@ -172,6 +193,13 @@ Windows 中文字体（微软雅黑等）。
   也会列出已失效的航线（供应方不再供应或一直为空），可一键关闭，并可在底部重新开启。
 - **星际物流短缺警报**：当某物品在整个星区断供超过 5% 的时间，或单个星球的断供站超过 25% 的时间，连续两个游戏分钟时，
   显示提示并播放声音。两个阈值都可在窗口顶部修改。
+  提示可用鼠标拖动到屏幕任意位置，位置会保存并在之后的游戏中保留；双击提示可恢复到屏幕顶部居中。
+- **暂停**：点击“暂停”后提示完全隐藏；暂停期间窗口顶部显示剩余时间和“取消暂停”按钮。
+- **修复后**：在窗口中为某物品设置航线或本地接收后，该物品会立即从提示中移除，并在 10 个游戏分钟内不再警报，让站点补货；之后若仍短缺，将立即再次警报。
+- **没有空间放置更多站**：在“供应星球”中勾选“此星球没有空间再放置星际物流站”，即不再建议在该星球增加站点（适用于所有物品），随存档保存。
+- **轨道采集器**：气态巨星上的轨道采集器也算作供应方（氢、重氢、可燃冰等），由需求星球派运输船来取货。
+- **新站等待**：新建造或新设置物品的星际物流站需求栏位，在最初 10 个游戏分钟内不计入短缺和警报（`ILS.NewIlsGraceMinutes`），
+  让刚粘贴蓝图的星球先补货。读档时已存在的站会立即计入。
 
 本模组与 Dashboard Alarms（仪表盘警报）互不依赖，但设计为配合使用。
 
