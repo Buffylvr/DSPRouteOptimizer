@@ -136,6 +136,18 @@ internal static class Program
         var d = new SupplyRow { SupplyIls = 4, ExportPerMin = double.NaN, CarryPerMin = 56_000 };
         IlsCensus.Suggest(d, true);
         Check("supply: unknown export -> measuring, no suggestion", d.Limit == SupplyLimit.Unknown && d.SuggestedExtraIls == 0);
+        // the same near-limit planet, marked as having no room for more ILS: no suggestion, and unmarking brings it back
+        var e = new SupplyRow { PlanetId = 4242, SupplyIls = 4, ExportPerMin = 90_000, CarryPerMin = 56_000, CarryPerIlsPerMin = 14_000, ShippedPerMin = 50_000 };
+        IlsActions.NoRoomPlanets.Add(4242);
+        IlsCensus.Suggest(e, true);
+        Check("supply: planet marked 'no room' -> no +ILS", e.SuggestedExtraIls == 0 && e.Verdict.StartsWith("Marked: no room"), e.Verdict);
+        IlsActions.NoRoomPlanets.Remove(4242);
+        IlsCensus.Suggest(e, true);
+        Check("supply: unmarked again -> +3 ILS back", e.SuggestedExtraIls == 3, e.SuggestedExtraIls.ToString());
+        // a gas giant with only orbital collectors: no vessels of its own, never +ILS
+        var g = new SupplyRow { SupplyIls = 0, Collectors = 40, ExportPerMin = 90_000, ShippedPerMin = 80_000 };
+        IlsCensus.Suggest(g, true);
+        Check("supply: orbital collectors only -> no +ILS", g.SuggestedExtraIls == 0 && g.Verdict.StartsWith("Orbital collectors"), g.Verdict);
     }
 
     private static void TripTimes()

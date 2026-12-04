@@ -42,8 +42,8 @@ namespace RouteOptimizer
 
         private sealed class SupplierStat
         {
-            public int PlanetId, ItemId, Stations;
-            public long StationSamples, AllShipsOut, Charging;
+            public int PlanetId, ItemId, Stations, Collectors; // Stations includes orbital collectors
+            public long StationSamples, ShipStationSamples, AllShipsOut, Charging;
             public double FillSum;
             // vessel samples: all vessels at these ILS, their vessels out on any trip, and trips of this item by
             // their own vessels (Own) or by the consumers' vessels fetching it (Fetched), with the trip distance
@@ -59,6 +59,13 @@ namespace RouteOptimizer
         private static readonly Dictionary<long, SlotStat> slots = new Dictionary<long, SlotStat>();
         private static readonly Dictionary<long, SupplierStat> suppliers = new Dictionary<long, SupplierStat>();
         private static readonly HashSet<long> seenThisSample = new HashSet<long>();
+        /// <summary>Game minutes a new ILS demand slot (newly built, or switched to an item or to demand) is left out of
+        /// shortages, so ILS still filling up for the first time, e.g. on a planet just pasted from a blueprint, don't alarm.</summary>
+        public static float NewSlotGraceMinutes = 10f;
+        // per demand slot and item: the tick it was first seen asking for the item (long.MinValue = there at load) and last seen
+        private static readonly Dictionary<(long, int), (long first, long last)> slotAge = new Dictionary<(long, int), (long, long)>();
+        private static bool firstSample = true;
+        private static int youngSlots;
         private static readonly Dictionary<int, int> slotCap = new Dictionary<int, int>();
         private static Dictionary<int, SupplyAgg> supply = new Dictionary<int, SupplyAgg>();
         private static readonly Dictionary<int, long> lastProduced = new Dictionary<int, long>();
@@ -86,6 +93,9 @@ namespace RouteOptimizer
             lastPlanetTotals.Clear();
             routeHeld.Clear();
             staleHeld.Clear();
+            slotAge.Clear();
+            firstSample = true;
+            youngSlots = 0;
             lastSampleTick = windowStartTick = lastReportTick = -1;
             samples = 0;
             failed = false;
@@ -140,6 +150,11 @@ namespace RouteOptimizer
 
         private static void NewWindow(long tick)
         {
+            // forget slots gone for a whole window (removed, or no longer asking for that item)
+            foreach (var k in slotAge.Where(kv => kv.Value.last < windowStartTick).Select(kv => kv.Key).ToList())
+            {
+                slotAge.Remove(k);
+            }
             slots.Clear();
             suppliers.Clear();
             slotCap.Clear();
@@ -161,7 +176,8 @@ namespace RouteOptimizer
             for (int gid = 1; gid < gt.stationCursor && gid < pool.Length; gid++)
             {
                 StationComponent sc = pool[gid];
-                if (sc == null || sc.gid != gid || sc.isCollector || sc.storage == null)
+                // orbital collectors only supply; the demanding planets' vessels fetch from them
+                if (sc == null || sc.gid != gid || sc.storage == null)
                 {
                     continue;
                 }
@@ -193,10 +209,17 @@ namespace RouteOptimizer
                         if (seenThisSample.Add(key))
                         {
                             sup.Stations = 0;
+                            sup.Collectors = 0;
                         }
                         sup.Stations++;
                         sup.StationSamples++;
                         sup.FillSum += (double)st.count / st.max;
+                        if (sc.isCollector)
+                        {
+                            sup.Collectors++;
+                            continue;
+                        }
+                        sup.ShipStationSamples++;
                         sup.ShipsSum += sc.idleShipCount + sc.workShipCount;
                         sup.WorkSum += sc.workShipCount;
                         if (sc.idleShipCount == 0)
@@ -214,6 +237,7 @@ namespace RouteOptimizer
             supply = newSupply;
 
             // Pass 2: demand.
+            int youngSlotsNow = 0;
             for (int gid = 1; gid < gt.stationCursor && gid < pool.Length; gid++)
             {
                 StationComponent sc = pool[gid];
@@ -229,6 +253,18 @@ namespace RouteOptimizer
                         continue;
                     }
                     long key = ((long)gid << 4) | (uint)s;
+                    long now = GameMain.gameTick;
+                    if (!slotAge.TryGetValue((key, st.itemId), out var age))
+                    {
+                        // slots already there when the game loads count at once; later ones wait out the grace time
+                        age = (firstSample ? long.MinValue : now, now);
+                    }
+                    slotAge[(key, st.itemId)] = (age.first, now);
+                    if (age.first != long.MinValue && now - age.first < (long)(NewSlotGraceMinutes * 3600))
+                    {
+                        youngSlotsNow++;
+                        continue;
+                    }
                     if (!slots.TryGetValue(key, out SlotStat slot) || slot.ItemId != st.itemId)
                     {
                         slot = new SlotStat { ItemId = st.itemId, Gid = gid, StationId = sc.id, Slot = s, PlanetId = sc.planetId };
@@ -266,6 +302,9 @@ namespace RouteOptimizer
                     slot.Cause[(int)cause]++;
                 }
             }
+
+            youngSlots = youngSlotsNow;
+            firstSample = false;
 
             // Pass 3: where shipments come from. A working ship carries one item between its own station and
             // otherGId; whichever end demands the item is the consumer.
@@ -373,7 +412,7 @@ namespace RouteOptimizer
 
         private static IlsReport BuildReport(GameData data, long tick)
         {
-            var report = new IlsReport { Tick = tick, Samples = samples };
+            var report = new IlsReport { Tick = tick, Samples = samples, NewSlotsWaiting = youngSlots };
             GalaxyData galaxy = GameMain.galaxy;
             GalacticTransport gt = data.galacticTransport;
 
@@ -389,7 +428,7 @@ namespace RouteOptimizer
             for (int gid = 1; gid < gt.stationCursor && gid < pool.Length; gid++)
             {
                 StationComponent sc = pool[gid];
-                if (sc == null || sc.gid != gid || sc.isCollector || sc.storage == null)
+                if (sc == null || sc.gid != gid || sc.storage == null)
                 {
                     continue;
                 }
@@ -479,7 +518,7 @@ namespace RouteOptimizer
 
         private sealed class SupplyPlanet
         {
-            public int PlanetId, Stations, Shippable;
+            public int PlanetId, Stations, Collectors, Shippable; // Stations includes orbital collectors
             public long Count, Max;
         }
 
@@ -491,7 +530,7 @@ namespace RouteOptimizer
             for (int gid = 1; gid < gt.stationCursor && gid < pool.Length; gid++)
             {
                 StationComponent sc = pool[gid];
-                if (sc == null || sc.gid != gid || !sc.isStellar || sc.isCollector || sc.storage == null)
+                if (sc == null || sc.gid != gid || !sc.isStellar || sc.storage == null)
                 {
                     continue;
                 }
@@ -513,6 +552,7 @@ namespace RouteOptimizer
                         planets[sc.planetId] = p;
                     }
                     p.Stations++;
+                    if (sc.isCollector) p.Collectors++;
                     p.Count += st.count;
                     p.Max += st.max;
                     if (Shippable(st, minLoad))
@@ -579,6 +619,7 @@ namespace RouteOptimizer
                         PlanetId = p.PlanetId,
                         Ly = ly,
                         Stations = p.Stations,
+                        Collectors = p.Collectors,
                         FillPct = p.Max == 0 ? 0 : 100.0 * p.Count / p.Max,
                         RouteSet = IlsActions.RouteExists(gt, planetId, p.PlanetId, item),
                         Closer = double.IsNaN(adv.AvgLy) || ly < adv.AvgLy,
@@ -660,13 +701,14 @@ namespace RouteOptimizer
             int deliveredTotal = delivered.Values.Sum();
             foreach (SupplierStat sup in suppliers.Values.Where(x => x.ItemId == item && x.StationSamples > 0))
             {
-                double busy = (double)sup.AllShipsOut / sup.StationSamples;
+                double busy = sup.ShipStationSamples == 0 ? 0 : (double)sup.AllShipsOut / sup.ShipStationSamples;
                 double fill = sup.FillSum / sup.StationSamples;
                 delivered.TryGetValue(sup.PlanetId, out int d);
                 adv.Planets.Add(new SupplierPlanet
                 {
                     PlanetId = sup.PlanetId,
                     Stations = sup.Stations,
+                    Collectors = sup.Collectors,
                     FillPct = 100 * fill,
                     AllShipsOutPct = 100 * busy,
                     ShareOfStarvedPct = deliveredTotal == 0 ? 0 : 100.0 * d / deliveredTotal,
@@ -721,10 +763,11 @@ namespace RouteOptimizer
                 {
                     PlanetId = sup.PlanetId,
                     ItemId = sup.ItemId,
-                    SupplyIls = sup.Stations,
+                    SupplyIls = sup.Stations - sup.Collectors,
+                    Collectors = sup.Collectors,
                     FillPct = 100 * sup.FillSum / sup.StationSamples,
-                    AllShipsOutPct = 100.0 * sup.AllShipsOut / sup.StationSamples,
-                    ChargingPct = 100.0 * sup.Charging / sup.StationSamples,
+                    AllShipsOutPct = sup.ShipStationSamples == 0 ? double.NaN : 100.0 * sup.AllShipsOut / sup.ShipStationSamples,
+                    ChargingPct = sup.ShipStationSamples == 0 ? double.NaN : 100.0 * sup.Charging / sup.ShipStationSamples,
                     CapacityPerMin = cap > 0 ? cap : double.NaN,
                 };
                 if (minutes > 0 && lastPlanetTotals.TryGetValue(key, out var before))
@@ -798,6 +841,39 @@ namespace RouteOptimizer
         /// </summary>
         public static void Suggest(SupplyRow r, bool itemShort)
         {
+            r.SuggestedExtraIls = 0;
+            SuggestCore(r, itemShort);
+            if (r.Limit == SupplyLimit.Ils && IlsActions.NoRoomPlanets.Contains(r.PlanetId))
+            {
+                // the player marked it: no room to land more ILS there
+                r.SuggestedExtraIls = 0;
+                r.Verdict = L.T($"Marked: no room for more ILS on this planet. Its ILS can carry about {Num(r.CarryPerMin)}/min of the {Num(r.ExportPerMin)}/min it could export.",
+                    $"已标记：此星球没有空间再放置星际物流站。其站点约可运出 {Num(r.CarryPerMin)}/分钟，可运出产能为 {Num(r.ExportPerMin)}/分钟。");
+            }
+        }
+
+        /// <summary>Re-run the supply verdicts of a report (after the player marks or unmarks a planet).</summary>
+        public static void Reapply(IlsReport report)
+        {
+            if (report == null) return;
+            var shortItems = new HashSet<int>(report.Shortages.Select(x => x.ItemId));
+            foreach (var kv in report.Supply)
+            {
+                foreach (SupplyRow r in kv.Value) Suggest(r, shortItems.Contains(kv.Key));
+                ApplyItemNeed(kv.Value, shortItems.Contains(kv.Key));
+            }
+        }
+
+        private static void SuggestCore(SupplyRow r, bool itemShort)
+        {
+            if (r.SupplyIls == 0 && r.Collectors > 0)
+            {
+                // nothing of its own to add vessels to: the demanding planets fetch it
+                r.Limit = SupplyLimit.Unknown;
+                r.Verdict = L.T("Orbital collectors: no vessels of their own, the planets that ask for it fetch it with their vessels. More ILS here won't help; more collectors make more.",
+                    "轨道采集器：没有自己的运输船，由需求星球派运输船来取货。在此增加站点无济于事；增加采集器可提高产量。");
+                return;
+            }
             string charging = r.ChargingPct >= 25
                 ? L.T($" Idle vessels wait to charge {r.ChargingPct:0}% of the time: check the planet's power and these ILS' max charging power.", $" 空闲运输船 {r.ChargingPct:0}% 的时间在等待充电：请检查该星球的电力和这些站的最大充电功率。")
                 : "";
@@ -862,6 +938,15 @@ namespace RouteOptimizer
                 r.Verdict = L.T($"Near its ILS limit ({own:0}% used), but nothing is short and all suppliers together ship only {pct:0}% of what their ILS can carry: more ILS here won't help now.",
                     $"接近站点运力上限（已用 {own:0}%），但没有短缺，且所有供应星球合计只用了站点运力的 {pct:0}%：目前在此增加站点无济于事。");
             }
+        }
+
+        /// <summary>"12 ILS", "40 orbital collectors" or "2 ILS + 40 orbital collectors".</summary>
+        public static string StationsText(int stations, int collectors)
+        {
+            int ils = stations - collectors;
+            string a = ils > 0 ? L.T($"{ils} ILS", $"{ils} 个站") : null;
+            string b = collectors > 0 ? L.T($"{collectors} orbital collector{(collectors == 1 ? "" : "s")}", $"{collectors} 个轨道采集器") : null;
+            return a != null && b != null ? a + " + " + b : a ?? b ?? L.T("0 ILS", "0 个站");
         }
 
         private static string Num(double v) => double.IsNaN(v) ? "-" : v >= 1e6 ? (v / 1e6).ToString("0.##", CultureInfo.InvariantCulture) + "M" : v >= 1e4 ? (v / 1e3).ToString("0.#", CultureInfo.InvariantCulture) + "k" : v.ToString("N0", CultureInfo.InvariantCulture);

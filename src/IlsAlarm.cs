@@ -27,8 +27,17 @@ namespace RouteOptimizer
         public static readonly Dictionary<int, PlanetAdvice> WorstPlanet = new Dictionary<int, PlanetAdvice>();
         private static int windowsOver;
         private static long snoozeUntilTick;
+        /// <summary>Game minutes an item stays out of the alarm after a fix for it is applied from the window.</summary>
+        public const float FixQuietMinutes = 10f;
+        // item -> game tick until which it stays out of the alarm (a route or local receive was just set for it)
+        private static readonly Dictionary<int, long> quietUntil = new Dictionary<int, long>();
+        // items whose quiet time just ended: if still short they alarm at once, without waiting HoldWindows again
+        private static readonly HashSet<int> quietEnded = new HashSet<int>();
 
         public static bool IsShown => State == AlarmState.Alarming || State == AlarmState.Snoozed;
+
+        /// <summary>The notice is on screen only while alarming: Snooze hides it entirely (Unsnooze is in the window).</summary>
+        public static bool NoticeShown => State == AlarmState.Alarming;
 
         public static void ResetRuntime()
         {
@@ -37,7 +46,38 @@ namespace RouteOptimizer
             WorstPlanet.Clear();
             windowsOver = 0;
             snoozeUntilTick = 0;
+            quietUntil.Clear();
+            quietEnded.Clear();
         }
+
+        /// <summary>
+        /// A fix for the item was applied from the window (route added, local receive set): leave the item out of the
+        /// alarm for FixQuietMinutes so the ILS can catch up, and take it off the notice now.
+        /// </summary>
+        public static void FixApplied(int itemId)
+        {
+            if (itemId <= 0 || GameMain.data == null)
+            {
+                return;
+            }
+            quietUntil[itemId] = GameMain.gameTick + (long)(FixQuietMinutes * 60 * 60);
+            quietEnded.Remove(itemId);
+            if (Raised.RemoveAll(s => s.ItemId == itemId) > 0)
+            {
+                WorstPlanet.Remove(itemId);
+                if (Raised.Count == 0)
+                {
+                    State = AlarmState.Normal;
+                    windowsOver = 0;
+                }
+            }
+        }
+
+        /// <summary>Game seconds the item stays quiet after a fix (0 when it isn't).</summary>
+        public static float QuietSecondsLeft(int itemId) =>
+            GameMain.data != null && quietUntil.TryGetValue(itemId, out long until) && until > GameMain.gameTick ? (until - GameMain.gameTick) / 60f : 0f;
+
+        private static bool Quiet(int itemId) => QuietSecondsLeft(itemId) > 0;
 
         public static void ResetSettings()
         {
@@ -52,7 +92,7 @@ namespace RouteOptimizer
 
         /// <summary>Over the threshold, worst first (ignored items left out).</summary>
         public static List<ItemShortage> Over(IlsReport report) =>
-            report.Shortages.Where(s => !IgnoredItems.Contains(s.ItemId)
+            report.Shortages.Where(s => !IgnoredItems.Contains(s.ItemId) && !Quiet(s.ItemId)
                 && ((s.DryPct >= ThresholdPct && s.SlotsDry10 > 0)
                     || report.Planets.Any(p => p.ItemId == s.ItemId && p.DryPct >= PlanetThresholdPct))).ToList();
 
@@ -64,7 +104,15 @@ namespace RouteOptimizer
                 ResetRuntime();
                 return;
             }
+            // quiet times that have run out
+            foreach (int item in quietUntil.Where(kv => !Quiet(kv.Key)).Select(kv => kv.Key).ToList())
+            {
+                quietUntil.Remove(item);
+                quietEnded.Add(item);
+            }
             List<ItemShortage> over = Over(report);
+            bool backFromQuiet = over.Any(s => quietEnded.Contains(s.ItemId));
+            quietEnded.Clear();
             Raised.Clear();
             Raised.AddRange(over);
             WorstPlanet.Clear();
@@ -90,7 +138,8 @@ namespace RouteOptimizer
                 PlayAlarm();
                 return;
             }
-            if (State == AlarmState.Normal && windowsOver >= HoldWindows)
+            // still short after the fix had its time: alarm again at once
+            if (State == AlarmState.Normal && (windowsOver >= HoldWindows || backFromQuiet))
             {
                 State = AlarmState.Alarming;
                 PlayAlarm();

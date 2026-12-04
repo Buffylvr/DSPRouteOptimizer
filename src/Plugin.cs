@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using BepInEx;
 using BepInEx.Configuration;
@@ -16,7 +17,7 @@ namespace RouteOptimizer
     {
         public const string Guid = "buffylvr.dsp.routeoptimizer";
         public const string Name = "Route Optimizer";
-        public const string Version = "1.0.0";
+        public const string Version = "1.1.0";
         private const string ZhNote = "\n（中文由 AI 语言模型生成，作者不懂中文。）";
 
         internal static ManualLogSource Log;
@@ -30,6 +31,8 @@ namespace RouteOptimizer
         private ConfigEntry<int> volumePercent;
         private ConfigEntry<bool> playWithSoundOff;
         private ConfigEntry<bool> useCurrentSpeed;
+        private ConfigEntry<string> noticePosition;
+        private ConfigEntry<float> newSlotGrace;
         private Harmony harmony;
 
         // set on load when the save has no Route Optimizer data: look for the old ILS advisor data once the game runs
@@ -43,9 +46,17 @@ namespace RouteOptimizer
                 "Opens/closes the Route Optimizer window (ILS shortages, supply planets, route review).\n"
                 + "打开/关闭航线优化器窗口（星际物流短缺、供应星球、航线检查）。" + ZhNote);
             uiScale = Config.Bind("UI", "Scale", 1f, "Scale of the window and the shortage notice.\n窗口和短缺提示的缩放比例。" + ZhNote);
+            noticePosition = Config.Bind("UI", "NoticePosition", "",
+                "Where the ILS shortage notice sits: its centre across and its top down the screen, as fractions (0 to 1). "
+                + "Set by dragging the notice in game; double-click the notice to put it back. Empty: top centre, below Dashboard Alarms' banner.\n"
+                + "星际物流短缺提示的位置：其水平中心与顶部在屏幕上的比例（0 到 1）。在游戏中拖动提示即可设置；双击提示可恢复默认。留空：屏幕顶部居中，位于 Dashboard Alarms 横幅下方。" + ZhNote);
             monitor = Config.Bind("ILS", "Enabled", true,
                 "Watch interstellar logistics: which items' ILS run dry, why, and what would help. Reads every ILS once a second (game time).\n"
                 + "监视星际物流：哪些物品的星际物流站会断供、原因以及解决办法。每秒（游戏时间）读取一次所有星际物流站。" + ZhNote);
+            newSlotGrace = Config.Bind("ILS", "NewIlsGraceMinutes", 10f,
+                "Game minutes a new ILS demand slot (newly built, or newly set to an item) is left out of shortages and the alarm, "
+                + "so a planet just pasted from a blueprint can fill up first. ILS already there when a save loads count at once. 0 = no wait.\n"
+                + "新的星际物流站需求栏位（新建造或新设置物品）在多少游戏分钟内不计入短缺和警报，让刚粘贴蓝图的星球先补货。读档时已存在的站会立即计入。0 = 不等待。" + ZhNote);
             windowSeconds = Config.Bind("ILS", "WindowSeconds", 60f,
                 "Length of one measuring window in game seconds. Results and the shortage alarm update once per window. Minimum 20.\n"
                 + "一个测量周期的长度（游戏秒）。结果和短缺警报每个周期更新一次。最小 20。" + ZhNote);
@@ -77,6 +88,28 @@ namespace RouteOptimizer
             Sound.Volume = Mathf.Clamp(volumePercent.Value, 0, 100) / 100f;
             Sound.PlayWithSoundOff = playWithSoundOff.Value;
             IlsCensus.UseCurrentVesselSpeed = useCurrentSpeed.Value;
+            IlsCensus.NewSlotGraceMinutes = Mathf.Max(0f, newSlotGrace.Value);
+            IlsWindow.NoticeFx = IlsWindow.NoticeFy = float.NaN;
+            string[] xy = (noticePosition.Value ?? "").Split(',');
+            if (xy.Length == 2
+                && float.TryParse(xy[0].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float fx)
+                && float.TryParse(xy[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float fy))
+            {
+                IlsWindow.NoticeFx = Mathf.Clamp01(fx);
+                IlsWindow.NoticeFy = Mathf.Clamp01(fy);
+            }
+        }
+
+        /// <summary>The dragged notice position (NaN, NaN = automatic): saved to the config file.</summary>
+        internal static void SaveNoticePosition(float fx, float fy)
+        {
+            IlsWindow.NoticeFx = fx;
+            IlsWindow.NoticeFy = fy;
+            string v = float.IsNaN(fx) || float.IsNaN(fy) ? "" : string.Format(CultureInfo.InvariantCulture, "{0:0.####},{1:0.####}", fx, fy);
+            if (instance != null && instance.noticePosition.Value != v)
+            {
+                instance.noticePosition.Value = v;
+            }
         }
 
         /// <summary>The Route review checkbox: saved to the config file.</summary>

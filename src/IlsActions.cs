@@ -39,6 +39,9 @@ namespace RouteOptimizer
         /// <summary>Route review suggestions the player dismissed: (consumer planet, item, supplier planet), saved.</summary>
         public static readonly HashSet<long> Dismissed = new HashSet<long>();
 
+        /// <summary>Planets the player marked as having no room to land more ILS: never suggested more supply ILS. Saved.</summary>
+        public static readonly HashSet<int> NoRoomPlanets = new HashSet<int>();
+
         public static long DismissKey(int consumer, int item, int supplier) => ((long)consumer << 40) | ((long)supplier << 16) | (uint)(item & 0xFFFF);
 
         /// <summary>A save without our data (new game, or one saved before this version): nothing to undo or dismiss.</summary>
@@ -47,6 +50,7 @@ namespace RouteOptimizer
             LocalChanges.Clear();
             DisabledRoutes.Clear();
             Dismissed.Clear();
+            NoRoomPlanets.Clear();
         }
 
         public static void Queue(Action a) => pending.Enqueue(a);
@@ -158,6 +162,7 @@ namespace RouteOptimizer
             }
             if (added > 0)
             {
+                IlsAlarm.FixApplied(item);
                 Tip(L.T($"Route Optimizer: {added} {IlsCensus.ItemName(item)} route{(added == 1 ? "" : "s")} set up for {IlsCensus.PlanetName(consumerPlanet)}", $"Route Optimizer：已为 {IlsCensus.PlanetName(consumerPlanet)} 设置 {added} 条 {IlsCensus.ItemName(item)} 航线"));
             }
             return added;
@@ -220,6 +225,10 @@ namespace RouteOptimizer
                 transport.SetStationStorage(s.StationId, s.Slot, st.itemId, st.max, ELogisticStorage.Demand, st.remoteLogic, null);
                 changed++;
             }
+            foreach (int item in slots.Select(s => s.ItemId).Distinct())
+            {
+                if (changed > 0) IlsAlarm.FixApplied(item);
+            }
             if (changed > 0)
             {
                 Tip(L.T($"Route Optimizer: {changed} ILS set to receive locally", $"Route Optimizer：{changed} 个站已设为本地接收"));
@@ -264,7 +273,7 @@ namespace RouteOptimizer
 
         public static void Write(BinaryWriter w)
         {
-            w.Write(2);
+            w.Write(3);
             w.Write(LocalChanges.Count);
             foreach (LocalChange c in LocalChanges)
             {
@@ -288,6 +297,12 @@ namespace RouteOptimizer
             {
                 w.Write(k);
             }
+            // version 3
+            w.Write(NoRoomPlanets.Count);
+            foreach (int p in NoRoomPlanets)
+            {
+                w.Write(p);
+            }
         }
 
         public static void Read(BinaryReader r)
@@ -295,6 +310,7 @@ namespace RouteOptimizer
             LocalChanges.Clear();
             DisabledRoutes.Clear();
             Dismissed.Clear();
+            NoRoomPlanets.Clear();
             int version = r.ReadInt32();
             int n = r.ReadInt32();
             for (int i = 0; i < n; i++)
@@ -320,6 +336,14 @@ namespace RouteOptimizer
                 for (int i = 0; i < k; i++)
                 {
                     Dismissed.Add(r.ReadInt64());
+                }
+            }
+            if (version >= 3)
+            {
+                int p = r.ReadInt32();
+                for (int i = 0; i < p; i++)
+                {
+                    NoRoomPlanets.Add(r.ReadInt32());
                 }
             }
         }

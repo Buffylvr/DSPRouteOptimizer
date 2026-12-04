@@ -14,6 +14,11 @@ namespace RouteOptimizer
         private const int WindowId = 0x0DA5_A1A2;
         private static Rect windowRect = new Rect(0, 0, 1080, 700);
         private static Rect noticeRect;
+        // where the user dragged the notice: its centre x and top y as fractions of the screen; NaN = automatic
+        // (top centre, below Dashboard Alarms' banner). Saved in the config file, so it is kept from game to game.
+        internal static float NoticeFx = float.NaN, NoticeFy = float.NaN;
+        private static bool noticeDragging, noticeMoved;
+        private static Vector2 noticeGrab;
         private static bool open;
         private static bool placed;
         private static Vector2 itemScroll, detailScroll;
@@ -79,7 +84,7 @@ namespace RouteOptimizer
             {
                 rects.Add(windowRect);
             }
-            if (IlsAlarm.IsShown && noticeRect.width > 0)
+            if (IlsAlarm.NoticeShown && noticeRect.width > 0)
             {
                 rects.Add(noticeRect);
             }
@@ -93,7 +98,7 @@ namespace RouteOptimizer
             get
             {
                 Vector2 m = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y) / Scale;
-                return (open && windowRect.Contains(m)) || (IlsAlarm.IsShown && noticeRect.width > 0 && noticeRect.Contains(m));
+                return (open && windowRect.Contains(m)) || (IlsAlarm.NoticeShown && noticeRect.width > 0 && noticeRect.Contains(m));
             }
         }
 
@@ -169,8 +174,11 @@ namespace RouteOptimizer
                 float sw = Screen.width / Scale, sh = Screen.height / Scale;
                 windowRect.width = Mathf.Min(1080, sw - 20);
                 windowRect.x = Mathf.Clamp(windowRect.x, 0, Mathf.Max(0, sw - windowRect.width));
-                windowRect.y = Mathf.Clamp(windowRect.y, 0, Mathf.Max(0, sh - 120));
-                windowRect = GUILayout.Window(WindowId, windowRect, DrawWindow, L.T("Route Optimizer", "航线优化器（Route Optimizer）"));
+                // a fixed size (GUI.Window, not GUILayout.Window): it never resizes, so nothing flickers, and the
+                // mouse-over check always sees the real window; the tab area stretches to fill it
+                windowRect.height = WindowHeight;
+                windowRect.y = Mathf.Clamp(windowRect.y, 0, Mathf.Max(0, sh - windowRect.height));
+                windowRect = GUI.Window(WindowId, windowRect, DrawWindow, L.T("Route Optimizer", "航线优化器（Route Optimizer）"));
             }
         }
 
@@ -178,12 +186,14 @@ namespace RouteOptimizer
 
         private static void DrawNotice(float top)
         {
-            if (!IlsAlarm.IsShown || IlsAlarm.Raised.Count == 0)
+            if (!IlsAlarm.NoticeShown || IlsAlarm.Raised.Count == 0)
             {
                 noticeRect = Rect.zero;
+                noticeDragging = false;
                 return;
             }
-            float w = Mathf.Min(760, Screen.width / Scale - 40);
+            float sw = Screen.width / Scale, sh = Screen.height / Scale;
+            float w = Mathf.Min(760, sw - 40);
             string text = IlsAlarm.State == AlarmState.Snoozed
                 ? L.T($"(snoozed, {Mathf.CeilToInt(IlsAlarm.SnoozeSecondsLeft / 60f)} min left)  ILS shortage: {Summary()}", $"（已暂停，剩余 {Mathf.CeilToInt(IlsAlarm.SnoozeSecondsLeft / 60f)} 分钟）  星际物流短缺：{Summary()}")
                 : L.T($"ILS shortage: {Summary()}", $"星际物流短缺：{Summary()}");
@@ -194,7 +204,10 @@ namespace RouteOptimizer
             GUIStyle line = IlsAlarm.State == AlarmState.Snoozed ? GameSkin.BannerSnoozed : GameSkin.BannerLine;
             float textH = line.CalcHeight(new GUIContent(text), w - 16 - buttonsW);
             float h = Mathf.Max(textH, button.CalcHeight(new GUIContent("x"), 80)) + 16;
-            noticeRect = new Rect((Screen.width / Scale - w) / 2, top, w, h);
+            bool placedByUser = !float.IsNaN(NoticeFx) && !float.IsNaN(NoticeFy);
+            float nx = placedByUser ? NoticeFx * sw - w / 2 : (sw - w) / 2;
+            float ny = placedByUser ? NoticeFy * sh : top;
+            noticeRect = new Rect(Mathf.Clamp(nx, 0, Mathf.Max(0, sw - w)), Mathf.Clamp(ny, 0, Mathf.Max(0, sh - h)), w, h);
 
             // the shared alert panel: the same look as Dashboard Alarms' banner
             GameSkin.DrawBannerPanel(noticeRect, IlsAlarm.State == AlarmState.Alarming);
@@ -212,6 +225,50 @@ namespace RouteOptimizer
             }
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
+            DragNotice(sw, sh);
+        }
+
+        /// <summary>
+        /// Drag the notice anywhere on screen by its body (the buttons still click); the spot is saved to the config.
+        /// Double-click it to put it back in its automatic place.
+        /// </summary>
+        private static void DragNotice(float sw, float sh)
+        {
+            Event e = Event.current;
+            if (e.type == EventType.MouseDown && e.button == 0 && noticeRect.Contains(e.mousePosition))
+            {
+                if (e.clickCount == 2)
+                {
+                    noticeDragging = false;
+                    Plugin.SaveNoticePosition(float.NaN, float.NaN);
+                }
+                else
+                {
+                    noticeDragging = true;
+                    noticeMoved = false;
+                    noticeGrab = e.mousePosition - noticeRect.position;
+                }
+                e.Use();
+            }
+            else if (noticeDragging && e.type == EventType.MouseDrag)
+            {
+                Vector2 pos = e.mousePosition - noticeGrab;
+                pos.x = Mathf.Clamp(pos.x, 0, Mathf.Max(0, sw - noticeRect.width));
+                pos.y = Mathf.Clamp(pos.y, 0, Mathf.Max(0, sh - noticeRect.height));
+                NoticeFx = (pos.x + noticeRect.width / 2) / sw;
+                NoticeFy = pos.y / sh;
+                noticeMoved = true;
+                e.Use();
+            }
+            else if (noticeDragging && e.rawType == EventType.MouseUp)
+            {
+                noticeDragging = false;
+                if (noticeMoved)
+                {
+                    Plugin.SaveNoticePosition(NoticeFx, NoticeFy);
+                }
+                e.Use();
+            }
         }
 
         private static string Summary()
@@ -231,6 +288,12 @@ namespace RouteOptimizer
             }
             return string.Join("; ", parts);
         }
+
+        /// <summary>Height of the tab area: the same on every tab, and never taller than the screen allows.</summary>
+        private static float WindowHeight => Mathf.Clamp(Screen.height / Scale - 20, 420, 800);
+
+        /// <summary>About the height of the tab area (the window minus its header and footer).</summary>
+        private static float BodyHeight => WindowHeight - 220;
 
         private static float ButtonW(string text) => GUI.skin.button.CalcSize(new GUIContent(text)).x + 12;
 
@@ -265,10 +328,12 @@ namespace RouteOptimizer
             GUILayout.EndHorizontal();
             GUILayout.Space(4);
 
+            // every tab gets the same body height, and its lists stretch to fill it
+            GUILayout.BeginVertical(GUILayout.ExpandHeight(true));
             if (tab == 2)
             {
                 GUILayout.Label(L.T("Alarms from the Dashboard Alarms mod, set up from Dashboard charts (chart menu > \"Add alarm...\"). Tick to turn one on or off; Edit opens its settings. The same list is on Ctrl+Shift+A.", "来自 Dashboard Alarms 模组的警报，从仪表盘图表设置（图表菜单 > “添加警报……”）。勾选可开启或关闭；“编辑”打开其设置。同一列表也可用 Ctrl+Shift+A 打开。"), small);
-                alarmScroll = DashboardAlarmsLink.DrawAlarmRows(alarmScroll, 540);
+                alarmScroll = DashboardAlarmsLink.DrawAlarmRows(alarmScroll, BodyHeight - 40);
             }
             else if (report == null)
             {
@@ -280,7 +345,7 @@ namespace RouteOptimizer
             }
             else if (tab == 1)
             {
-                GUILayout.BeginHorizontal();
+                GUILayout.BeginHorizontal(GUILayout.ExpandHeight(true));
                 DrawSupplyItemList(report);
                 GUILayout.Space(8);
                 DrawSupplyTable(report);
@@ -288,12 +353,13 @@ namespace RouteOptimizer
             }
             else
             {
-                GUILayout.BeginHorizontal();
+                GUILayout.BeginHorizontal(GUILayout.ExpandHeight(true));
                 DrawItemList(report);
                 GUILayout.Space(8);
                 DrawDetails(report);
                 GUILayout.EndHorizontal();
             }
+            GUILayout.EndVertical();
 
             GUILayout.Space(6);
             DrawFooter();
@@ -343,6 +409,16 @@ namespace RouteOptimizer
             {
                 IlsAlarm.PlaySound = snd;
             }
+            if (IlsAlarm.State == AlarmState.Snoozed)
+            {
+                // the notice is hidden while snoozed: this is where to wake it
+                GUILayout.Space(12);
+                GUILayout.Label(L.T($"Alarm snoozed, {Mathf.CeilToInt(IlsAlarm.SnoozeSecondsLeft / 60f)} min left", $"警报已暂停，剩余 {Mathf.CeilToInt(IlsAlarm.SnoozeSecondsLeft / 60f)} 分钟"), warnSmall, GUILayout.ExpandWidth(false));
+                if (GUILayout.Button(L.T("Unsnooze", "取消暂停"), GUILayout.Width(ButtonW(L.T("Unsnooze", "取消暂停")))))
+                {
+                    IlsAlarm.Unsnooze();
+                }
+            }
             GUILayout.FlexibleSpace();
             if (report != null)
             {
@@ -354,17 +430,21 @@ namespace RouteOptimizer
 
         private static void DrawItemList(IlsReport report)
         {
-            GUILayout.BeginVertical(GUILayout.Width(250));
+            GUILayout.BeginVertical(GUILayout.Width(250), GUILayout.ExpandHeight(true));
             GUILayout.Label(L.T("Short items (last game minute)", "短缺物品（最近一游戏分钟）"), GameSkin.Header);
             List<ItemShortage> shown = VisibleShortages(report);
             int ignoredCount = report.Shortages.Count(s => IlsAlarm.IgnoredItems.Contains(s.ItemId));
             // no horizontal scroll bar: the buttons wrap to the list width
-            itemScroll = GUILayout.BeginScrollView(itemScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUILayout.Height(ignoredCount > 0 ? 444 : 470));
+            itemScroll = GUILayout.BeginScrollView(itemScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUILayout.ExpandHeight(true));
             if (shown.Count == 0)
             {
                 GUILayout.Label(report.Shortages.Count == 0
                     ? L.T("No item's ILS were dry 1% of the time, and no single ILS 10%. Nothing is short.", "没有物品的星际物流站断供达到 1% 的时间，也没有单个站达到 10%。没有短缺。")
                     : L.T("Only ignored items are short.", "只有已忽略的物品短缺。"), wrap);
+            }
+            if (report.NewSlotsWaiting > 0)
+            {
+                GUILayout.Label(string.Format(CultureInfo.InvariantCulture, L.T("{0} new ILS slot(s) still filling up, counted after {1:0.#} game minutes.", "{0} 个新的星际物流站栏位仍在补货，{1:0.#} 游戏分钟后计入。"), report.NewSlotsWaiting, IlsCensus.NewSlotGraceMinutes), small);
             }
             foreach (ItemShortage s in shown)
             {
@@ -391,7 +471,7 @@ namespace RouteOptimizer
 
         private static void DrawDetails(IlsReport report)
         {
-            GUILayout.BeginVertical();
+            GUILayout.BeginVertical(GUILayout.ExpandHeight(true));
             List<ItemShortage> shown = VisibleShortages(report);
             ItemShortage item = shown.FirstOrDefault(s => s.ItemId == selectedItem);
             if (item == null && shown.Count > 0)
@@ -399,7 +479,7 @@ namespace RouteOptimizer
                 item = shown[0];
                 selectedItem = item.ItemId;
             }
-            detailScroll = GUILayout.BeginScrollView(detailScroll, GUILayout.Height(490));
+            detailScroll = GUILayout.BeginScrollView(detailScroll, GUILayout.ExpandHeight(true));
             if (item == null)
             {
                 GUILayout.Label(L.T("Select an item on the left.", "请在左侧选择物品。"), wrap);
@@ -420,6 +500,12 @@ namespace RouteOptimizer
                 item.DryPct, item.SlotsDry10, item.DemandSlots, Num(item.ProducedPerMin), Num(item.ConsumedPerMin),
                 item.SupplyFillPct, item.SupplyShippable, item.SupplyStations), wrap);
             GUILayout.Label(L.T("Mostly: ", "主要原因：") + DryCauses.Explain(item.MainCause), wrap);
+            float quiet = IlsAlarm.QuietSecondsLeft(item.ItemId);
+            if (quiet > 0)
+            {
+                GUILayout.Label(L.T($"Fix applied: no alarm for this item for {Mathf.CeilToInt(quiet / 60f)} more game minute(s) while its ILS catch up. If it is still short after that, it alarms again at once.",
+                    $"已应用修复：在星际物流站补货期间，此物品 {Mathf.CeilToInt(quiet / 60f)} 游戏分钟内不再警报。之后若仍短缺，将立即再次警报。"), done);
+            }
             bool ignored = IlsAlarm.IgnoredItems.Contains(item.ItemId);
             bool ig = GameSkin.Toggle(ignored, L.T("Don't alarm for this item", "不对此物品报警"), GUILayout.ExpandWidth(false));
             if (ig != ignored)
@@ -432,14 +518,20 @@ namespace RouteOptimizer
             {
                 GUILayout.Space(6);
                 GUILayout.Label(L.T("Supply side", "供应方"), title);
-                var saturated = sup.Planets.Where(p => p.Saturated).ToList();
+                var saturated = sup.Planets.Where(p => p.Saturated && !IlsActions.NoRoomPlanets.Contains(p.PlanetId)).ToList();
+                var noRoom = sup.Planets.Where(p => p.Saturated && IlsActions.NoRoomPlanets.Contains(p.PlanetId)).ToList();
                 int idle = sup.Planets.Count(p => p.AllShipsOutPct < 50);
                 if (saturated.Count > 0)
                 {
                     GUILayout.Label(L.T("Short of shipping capacity (ships all out half the time or more while stock stays 80%+ full): ", "运力不足（至少一半时间运输船全部外出，而库存保持 80% 以上）：")
-                        + string.Join(L.T(", ", "，"), saturated.Take(8).Select(p => string.Format(CultureInfo.InvariantCulture, L.T("{0} ({1} ILS, {2:0}% full, ships all out {3:0}%)", "{0}（{1} 个站，{2:0}% 满，运输船全部外出 {3:0}%）"),
-                            IlsCensus.PlanetName(p.PlanetId), p.Stations, p.FillPct, p.AllShipsOutPct)))
+                        + string.Join(L.T(", ", "，"), saturated.Take(8).Select(p => string.Format(CultureInfo.InvariantCulture, L.T("{0} ({1}, {2:0}% full, ships all out {3:0}%)", "{0}（{1}，{2:0}% 满，运输船全部外出 {3:0}%）"),
+                            IlsCensus.PlanetName(p.PlanetId), IlsCensus.StationsText(p.Stations, p.Collectors), p.FillPct, p.AllShipsOutPct)))
                         + L.T($". More {item.Name} supply ILS there would ship more. {idle}/{sup.Planets.Count} supplier planets still have idle ships.", $"。在那里增加 {item.Name} 供应站可以运出更多。{idle}/{sup.Planets.Count} 个供应星球仍有空闲运输船。"), wrap);
+                }
+                else if (noRoom.Count > 0)
+                {
+                    GUILayout.Label(L.T("Short of shipping capacity at ", "运力不足：") + string.Join(L.T(", ", "，"), noRoom.Take(8).Select(p => IlsCensus.PlanetName(p.PlanetId)))
+                        + L.T(", but marked as having no room for more ILS: a nearer supplier, or more supply elsewhere, would help.", "，但已标记为没有空间再放置星际物流站：更近的供应方或其他地方增加供应会有帮助。"), wrap);
                 }
                 else
                 {
@@ -543,8 +635,8 @@ namespace RouteOptimizer
                     on = o.Closer && !o.RouteSet;
                     ticked[key] = on;
                 }
-                string label = string.Format(CultureInfo.InvariantCulture, L.T("{0} {1:0.0} LY ({2} ILS, {3:0}% full){4}{5}", "{0} {1:0.0} 光年（{2} 个站，{3:0}% 满）{4}{5}"),
-                    IlsCensus.PlanetName(o.PlanetId), o.Ly, o.Stations, o.FillPct,
+                string label = string.Format(CultureInfo.InvariantCulture, L.T("{0} {1:0.0} LY ({2}, {3:0}% full){4}{5}", "{0} {1:0.0} 光年（{2}，{3:0}% 满）{4}{5}"),
+                    IlsCensus.PlanetName(o.PlanetId), o.Ly, IlsCensus.StationsText(o.Stations, o.Collectors), o.FillPct,
                     o.RouteSet ? L.T(" - route already set", " - 已有航线") : "", o.Closer ? "" : L.T(" - not closer than now", " - 不比现在更近"));
                 if (o.RouteSet)
                 {
@@ -619,7 +711,7 @@ namespace RouteOptimizer
                 : string.Format(CultureInfo.InvariantCulture, L.T("using level 84: 10 LY round trip about {0:0} s", "使用 84 级：10 光年往返约 {0:0} 秒"), IlsCensus.RoundTripSeconds(10, IlsCensus.RefSailSpeed, IlsCensus.RefWarpSpeed)), small, GUILayout.ExpandWidth(false));
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
-            routeScroll = GUILayout.BeginScrollView(routeScroll, GUILayout.Height(445));
+            routeScroll = GUILayout.BeginScrollView(routeScroll, GUILayout.ExpandHeight(true));
             var ready = report.RouteSuggestions.Where(s => s.Ready).ToList();
             int watching = report.RouteSuggestions.Count - ready.Count;
             GUILayout.Label(L.T($"Shorter routes ({ready.Count})", $"更短的航线（{ready.Count}）"), title);
@@ -675,10 +767,14 @@ namespace RouteOptimizer
             GUILayout.Label($"{planet}: {item}", GameSkin.Header);
             GUILayout.Label(L.T("Now from ", "目前来自 ") + string.Join(L.T(", ", "，"), s.Sources.Select(x => string.Format(CultureInfo.InvariantCulture, L.T("{0} {1:0.0} LY {2:0}%", "{0} {1:0.0} 光年 {2:0}%"), IlsCensus.PlanetName(x.PlanetId), x.Ly, x.SharePct)))
                 + string.Format(CultureInfo.InvariantCulture, L.T(" (average {0:0.0} LY).", "（平均 {0:0.0} 光年）。"), s.CurrentLy), small);
-            GUILayout.Label(string.Format(CultureInfo.InvariantCulture,
-                L.T("Nearer: {0}, {1:0.0} LY ({2} ILS, {3:0}% full, ships out or charging {4:0}% of the time){5}.", "更近：{0}，{1:0.0} 光年（{2} 个站，{3:0}% 满，运输船外出或充电 {4:0}% 的时间）{5}。"),
-                cand, s.CandidateLy, s.CandidateStations, s.CandidateFillPct, s.CandidateBusyPct,
-                s.CandidateSameStar && s.CurrentMostlyOtherStars ? L.T(", in the same star system", "，位于同一星系") : ""), wrap);
+            string sameStar = s.CandidateSameStar && s.CurrentMostlyOtherStars ? L.T(", in the same star system", "，位于同一星系") : "";
+            GUILayout.Label(s.CandidateCollectors == s.CandidateStations
+                ? string.Format(CultureInfo.InvariantCulture,
+                    L.T("Nearer: {0}, {1:0.0} LY ({2}, {3:0}% full; your vessels fetch it){4}.", "更近：{0}，{1:0.0} 光年（{2}，{3:0}% 满；由你的运输船来取货）{4}。"),
+                    cand, s.CandidateLy, IlsCensus.StationsText(s.CandidateStations, s.CandidateCollectors), s.CandidateFillPct, sameStar)
+                : string.Format(CultureInfo.InvariantCulture,
+                    L.T("Nearer: {0}, {1:0.0} LY ({2}, {3:0}% full, ships out or charging {4:0}% of the time){5}.", "更近：{0}，{1:0.0} 光年（{2}，{3:0}% 满，运输船外出或充电 {4:0}% 的时间）{5}。"),
+                    cand, s.CandidateLy, IlsCensus.StationsText(s.CandidateStations, s.CandidateCollectors), s.CandidateFillPct, s.CandidateBusyPct, sameStar), wrap);
             double shorter = 100 * (1 - IlsCensus.RoundTripSeconds(s.CandidateLy) / IlsCensus.RoundTripSeconds(s.CurrentLy));
             GUILayout.Label(string.Format(CultureInfo.InvariantCulture,
                 L.T("If all of it came from there: round trips about {0:0}% shorter, about {1:0.0} of the {2:0.0} ships on the way freed{3}.", "如果全部从那里获取：往返时间约缩短 {0:0}%，在途的 {2:0.0} 艘运输船中约 {1:0.0} 艘被释放{3}。"),
@@ -732,9 +828,9 @@ namespace RouteOptimizer
 
         private static void DrawSupplyItemList(IlsReport report)
         {
-            GUILayout.BeginVertical(GUILayout.Width(210));
+            GUILayout.BeginVertical(GUILayout.Width(210), GUILayout.ExpandHeight(true));
             GUILayout.Label(L.T("Items shipped by ILS", "星际物流运输的物品"), GameSkin.Header);
-            supplyItemScroll = GUILayout.BeginScrollView(supplyItemScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUILayout.Height(520));
+            supplyItemScroll = GUILayout.BeginScrollView(supplyItemScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUILayout.ExpandHeight(true));
             var items = report.Supply
                 .OrderByDescending(kv => report.Shortages.Any(x => x.ItemId == kv.Key))
                                 .ThenByDescending(kv => SuggestedTotal(kv.Value))
@@ -760,7 +856,7 @@ namespace RouteOptimizer
 
         private static void DrawSupplyTable(IlsReport report)
         {
-            GUILayout.BeginVertical();
+            GUILayout.BeginVertical(GUILayout.ExpandHeight(true));
             if (!report.Supply.TryGetValue(selectedSupplyItem, out List<SupplyRow> rows))
             {
                 GUILayout.Label(L.T("No item is shipped by ILS yet.", "还没有物品通过星际物流运输。"), wrap);
@@ -786,22 +882,25 @@ namespace RouteOptimizer
                 + "“站点运力”是其供应站最多能运出的估算值：未被其他物品占用的运输船、满载、按当前运输船速度和平均运输距离，再加上其他星球运输船目前从这里取走的量。"
                 + "当可运出量超过站点运力且站点运力已使用 75% 以上时，“+站”是运出全部所需增加的站数；低于 75% 时，限制在于需求而非站点。“船外出”是所有运输船都在外的时间占比；“充电”是空闲运输船能量不足以进行约 10 光年曲速航行的时间占比。"), small);
 
-            float[] w = { 140, 34, 44, 58, 62, 74, 70, 84, 40 };
+            float[] w = { 124, 50, 44, 58, 62, 74, 70, 84, 40 };
             string[] head = L.Zh
                 ? new[] { "星球", "站数", "满度", "船外出", "充电", "可运出", "运出", "运力（估）", "+站" }
                 : new[] { "Planet", "ILS", "Full", "Ships out", "Charging", "Can export", "Ships now", "Can carry (est.)", "+ILS" };
             GUILayout.BeginHorizontal();
             for (int i = 0; i < head.Length; i++) GUILayout.Label(head[i], title, GUILayout.Width(w[i]));
             GUILayout.EndHorizontal();
-            supplyScroll = GUILayout.BeginScrollView(supplyScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUILayout.Height(400));
+            supplyScroll = GUILayout.BeginScrollView(supplyScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUILayout.ExpandHeight(true));
             foreach (SupplyRow r in rows)
             {
                 GUILayout.BeginHorizontal();
                 GUILayout.Label(IlsCensus.PlanetName(r.PlanetId), GUILayout.Width(w[0]));
-                GUILayout.Label(r.SupplyIls.ToString(CultureInfo.InvariantCulture), GUILayout.Width(w[1]));
+                // ILS, or orbital collectors ("OC") on gas giants
+                string ils = r.Collectors == 0 ? r.SupplyIls.ToString(CultureInfo.InvariantCulture)
+                    : r.SupplyIls == 0 ? r.Collectors + L.T(" OC", " 采") : r.SupplyIls + "+" + r.Collectors + L.T(" OC", " 采");
+                GUILayout.Label(ils, GUILayout.Width(w[1]));
                 GUILayout.Label($"{r.FillPct:0}%", GUILayout.Width(w[2]));
-                GUILayout.Label($"{r.AllShipsOutPct:0}%", GUILayout.Width(w[3]));
-                GUILayout.Label($"{r.ChargingPct:0}%", GUILayout.Width(w[4]));
+                GUILayout.Label(double.IsNaN(r.AllShipsOutPct) ? "-" : $"{r.AllShipsOutPct:0}%", GUILayout.Width(w[3]));
+                GUILayout.Label(double.IsNaN(r.ChargingPct) ? "-" : $"{r.ChargingPct:0}%", GUILayout.Width(w[4]));
                 GUILayout.Label(double.IsNaN(r.CapacityPerMin) && double.IsNaN(r.ExportPerMin) ? L.T("counting", "统计中") : Num(r.ExportPerMin), GUILayout.Width(w[5]));
                 GUILayout.Label(Num(r.ShippedPerMin), GUILayout.Width(w[6]));
                 GUILayout.Label(double.IsNaN(r.CarryPerMin) ? "?" : Num(r.CarryPerMin), GUILayout.Width(w[7]));
@@ -809,6 +908,19 @@ namespace RouteOptimizer
                 GUILayout.EndHorizontal();
                 bool near = r.SuggestedExtraIls > 0;
                 GUILayout.Label("    " + r.Verdict, near ? warnSmall : small);
+                bool marked = IlsActions.NoRoomPlanets.Contains(r.PlanetId);
+                if (r.Limit == SupplyLimit.Ils || marked)
+                {
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Space(16);
+                    bool nv = GameSkin.Toggle(marked, L.T("No room for more ILS on this planet (stop suggesting them, for every item)", "此星球没有空间再放置星际物流站（不再建议，适用于所有物品）"), GUILayout.ExpandWidth(false));
+                    GUILayout.EndHorizontal();
+                    if (nv != marked)
+                    {
+                        if (nv) IlsActions.NoRoomPlanets.Add(r.PlanetId); else IlsActions.NoRoomPlanets.Remove(r.PlanetId);
+                        IlsCensus.Reapply(report);
+                    }
+                }
             }
             GUILayout.EndScrollView();
             int total = SuggestedTotal(rows);

@@ -171,8 +171,9 @@ namespace RouteOptimizer
                     Candidate = best.PlanetId,
                     CandidateLy = bestLy,
                     CandidateStations = best.Stations,
+                    CandidateCollectors = best.Collectors,
                     CandidateFillPct = best.Max == 0 ? 0 : 100.0 * best.Count / best.Max,
-                    CandidateBusyPct = bs == null || bs.StationSamples == 0 ? 0 : 100.0 * (bs.AllShipsOut + bs.Charging) / bs.StationSamples,
+                    CandidateBusyPct = bs == null || bs.ShipStationSamples == 0 ? 0 : 100.0 * (bs.AllShipsOut + bs.Charging) / bs.ShipStationSamples,
                     CandidateSameStar = SameStar(consumer, best.PlanetId),
                     CurrentMostlyOtherStars = otherStarShare >= 0.5,
                     ShipsInFlight = inFlight,
@@ -208,7 +209,7 @@ namespace RouteOptimizer
             {
                 return false;
             }
-            return (double)(s.AllShipsOut + s.Charging) / s.StationSamples < CandidateMaxBusy;
+            return s.ShipStationSamples == 0 || (double)(s.AllShipsOut + s.Charging) / s.ShipStationSamples < CandidateMaxBusy;
         }
 
         /// <summary>Enabled planet-to-planet routes, per (planet, item) -> other planets.</summary>
@@ -254,7 +255,7 @@ namespace RouteOptimizer
             for (int gid = 1; gid < gt.stationCursor && gid < pool.Length; gid++)
             {
                 StationComponent sc = pool[gid];
-                if (sc == null || sc.gid != gid || !sc.isStellar || sc.isCollector || sc.storage == null) continue;
+                if (sc == null || sc.gid != gid || !sc.isStellar || sc.storage == null) continue; // orbital collectors supply too
                 foreach (StationStore st in sc.storage)
                 {
                     if (st.itemId <= 0) continue;

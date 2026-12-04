@@ -75,7 +75,7 @@ namespace RouteOptimizer
     {
         public int PlanetId;
         public double Ly, FillPct;
-        public int Stations;
+        public int Stations, Collectors;   // Stations includes orbital collectors
         public bool RouteSet;     // a planet or star route for this item already exists
         public bool Closer;       // closer than the current average supplier distance
     }
@@ -111,7 +111,7 @@ namespace RouteOptimizer
 
     public sealed class SupplierPlanet
     {
-        public int PlanetId, Stations;
+        public int PlanetId, Stations, Collectors;
         public double FillPct, AllShipsOutPct, ShareOfStarvedPct;
         public bool Saturated;
     }
@@ -137,6 +137,8 @@ namespace RouteOptimizer
     public sealed class SupplyRow
     {
         public int PlanetId, ItemId, SupplyIls;
+        /// <summary>Orbital collectors supplying it (gas giants), not counted in SupplyIls: no vessels of their own.</summary>
+        public int Collectors;
         public double FillPct, AllShipsOutPct;
         /// <summary>Share of time with idle ships but too little energy for a ~10 LY warp trip.</summary>
         public double ChargingPct;
@@ -170,7 +172,7 @@ namespace RouteOptimizer
         public readonly List<SourceShare> Sources = new List<SourceShare>();
         public int Candidate;                                      // the nearer supplier planet
         public double CandidateLy, CandidateFillPct, CandidateBusyPct;
-        public int CandidateStations;
+        public int CandidateStations, CandidateCollectors;
         public bool CandidateSameStar, CurrentMostlyOtherStars;
         /// <summary>Enabled planet routes from the consumer for this item to suppliers farther than the candidate.</summary>
         public readonly List<int> FartherRoutes = new List<int>();
@@ -196,6 +198,8 @@ namespace RouteOptimizer
     {
         public long Tick;
         public int Samples;
+        /// <summary>New ILS demand slots still in their grace time (not counted in shortages yet).</summary>
+        public int NewSlotsWaiting;
         public readonly List<ItemShortage> Shortages = new List<ItemShortage>(); // only items with dry >= 1%, worst first
         public readonly List<PlanetAdvice> Planets = new List<PlanetAdvice>();   // worst first
         public readonly Dictionary<int, SupplierAdvice> Suppliers = new Dictionary<int, SupplierAdvice>();
