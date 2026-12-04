@@ -41,6 +41,22 @@ namespace RouteOptimizer
 
         /// <summary>Planets the player marked as having no room to land more ILS: never suggested more supply ILS. Saved.</summary>
         public static readonly HashSet<int> NoRoomPlanets = new HashSet<int>();
+        /// <summary>Items the player wants no more supply ILS suggested for, on any planet.</summary>
+        public static readonly HashSet<int> NoIlsItems = new HashSet<int>();
+
+        /// <summary>Items an ILS may deliberately not fetch from orbital collectors: also made locally (Hydrogen, Deuterium).</summary>
+        public static readonly HashSet<int> CollectorsOffItems = new HashSet<int> { 1120, 1121 };
+        /// <summary>ILS (planet, station number on the planet, item) marked "Orbital Collector off on purpose".</summary>
+        public static readonly HashSet<(int planet, int station, int item)> CollectorsOffIls = new HashSet<(int, int, int)>();
+        /// <summary>(planet, item): every ILS there with Orbital Collector off is off on purpose.</summary>
+        public static readonly HashSet<(int planet, int item)> CollectorsOffPlanets = new HashSet<(int, int)>();
+
+        /// <summary>
+        /// The ILS's Orbital Collector setting is off on purpose for this item. Only asked while the setting is off,
+        /// so a mark stops counting the moment collectors are switched back on.
+        /// </summary>
+        public static bool CollectorsOffOnPurpose(int planet, int station, int item) =>
+            CollectorsOffPlanets.Contains((planet, item)) || CollectorsOffIls.Contains((planet, station, item));
 
         public static long DismissKey(int consumer, int item, int supplier) => ((long)consumer << 40) | ((long)supplier << 16) | (uint)(item & 0xFFFF);
 
@@ -51,6 +67,9 @@ namespace RouteOptimizer
             DisabledRoutes.Clear();
             Dismissed.Clear();
             NoRoomPlanets.Clear();
+            NoIlsItems.Clear();
+            CollectorsOffIls.Clear();
+            CollectorsOffPlanets.Clear();
         }
 
         public static void Queue(Action a) => pending.Enqueue(a);
@@ -273,7 +292,7 @@ namespace RouteOptimizer
 
         public static void Write(BinaryWriter w)
         {
-            w.Write(3);
+            w.Write(5);
             w.Write(LocalChanges.Count);
             foreach (LocalChange c in LocalChanges)
             {
@@ -303,6 +322,26 @@ namespace RouteOptimizer
             {
                 w.Write(p);
             }
+            // version 4
+            w.Write(CollectorsOffIls.Count);
+            foreach (var c in CollectorsOffIls)
+            {
+                w.Write(c.planet);
+                w.Write(c.station);
+                w.Write(c.item);
+            }
+            w.Write(CollectorsOffPlanets.Count);
+            foreach (var c in CollectorsOffPlanets)
+            {
+                w.Write(c.planet);
+                w.Write(c.item);
+            }
+            // version 5
+            w.Write(NoIlsItems.Count);
+            foreach (int i in NoIlsItems)
+            {
+                w.Write(i);
+            }
         }
 
         public static void Read(BinaryReader r)
@@ -311,6 +350,9 @@ namespace RouteOptimizer
             DisabledRoutes.Clear();
             Dismissed.Clear();
             NoRoomPlanets.Clear();
+            NoIlsItems.Clear();
+            CollectorsOffIls.Clear();
+            CollectorsOffPlanets.Clear();
             int version = r.ReadInt32();
             int n = r.ReadInt32();
             for (int i = 0; i < n; i++)
@@ -344,6 +386,27 @@ namespace RouteOptimizer
                 for (int i = 0; i < p; i++)
                 {
                     NoRoomPlanets.Add(r.ReadInt32());
+                }
+            }
+            if (version >= 4)
+            {
+                int c = r.ReadInt32();
+                for (int i = 0; i < c; i++)
+                {
+                    CollectorsOffIls.Add((r.ReadInt32(), r.ReadInt32(), r.ReadInt32()));
+                }
+                c = r.ReadInt32();
+                for (int i = 0; i < c; i++)
+                {
+                    CollectorsOffPlanets.Add((r.ReadInt32(), r.ReadInt32()));
+                }
+            }
+            if (version >= 5)
+            {
+                int c = r.ReadInt32();
+                for (int i = 0; i < c; i++)
+                {
+                    NoIlsItems.Add(r.ReadInt32());
                 }
             }
         }

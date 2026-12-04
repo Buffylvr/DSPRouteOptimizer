@@ -17,11 +17,13 @@ namespace RouteOptimizer
         MoreShips,
         /// <summary>Shipments are on the way and more could be ordered, but deliveries still lag.</summary>
         DeliverySlow,
+        /// <summary>Nothing is on the way, the station's Orbital Collector setting is off, and collectors have stock (Hydrogen, Deuterium).</summary>
+        CollectorsOff,
     }
 
     public static class DryCauses
     {
-        public const int Count = 6;
+        public const int Count = 7;
 
         public static string Label(DryCause c)
         {
@@ -32,6 +34,7 @@ namespace RouteOptimizer
                 case DryCause.TripTooLong: return L.T("trips too long", "航程过长");
                 case DryCause.NotDispatched: return L.T("nothing dispatched", "未派船");
                 case DryCause.MoreShips: return L.T("no idle ships", "无空闲运输船");
+                case DryCause.CollectorsOff: return L.T("orbital collectors off", "轨道采集器已关闭");
                 default: return L.T("deliveries slow", "送货太慢");
             }
         }
@@ -45,6 +48,7 @@ namespace RouteOptimizer
                 case DryCause.TripTooLong: return L.T("The slot is at its maximum with all of it on the way: more is used during a round trip than a full slot holds. Get it from closer: routes to nearer supply, or local supply on the planet.", "栏位已是最大上限且全部在途：一次往返期间的消耗超过满栏位的容量。请从更近处获取：设置到更近供应的航线，或使用本星球的本地供应。");
                 case DryCause.NotDispatched: return L.T("Nothing is on the way although suppliers have stock: check range, warpers, energy and route priority.", "供应方有库存但没有货物在途：请检查运输距离、翘曲器、能量和航线优先级。");
                 case DryCause.MoreShips: return L.T("Shipments are coming but the station has no idle ship to fetch more.", "有货物在途，但站点没有空闲运输船去取更多。");
+                case DryCause.CollectorsOff: return L.T("Nothing is on the way, and the ILS has Orbital Collector switched off, so it can't fetch from the gas giant collectors that have stock. If that is deliberate (to use locally made supply first), mark it below.", "没有货物在途，且该站关闭了轨道采集器选项，因此无法从有库存的气态巨星采集器取货。如果这是有意为之（优先使用本地生产的供应），请在下方标记。");
                 default: return L.T("Shipments are coming and more could be ordered, but they arrive too slowly: supply stations may be busy or far away.", "有货物在途且还能订购更多，但到货太慢：供应站可能很忙或距离太远。");
             }
         }
@@ -107,6 +111,10 @@ namespace RouteOptimizer
         public readonly List<SupplyOption> Options = new List<SupplyOption>();
         public int NotPrioritize;
         public LocalAdvice Local; // null when the planet has no local supply of the item
+        /// <summary>The starved ILS (station numbers as the game's station window shows them, #planet-id).</summary>
+        public readonly List<StationSlot> StarvedStations = new List<StationSlot>();
+        /// <summary>Starved ILS with Orbital Collector off (Hydrogen and Deuterium only).</summary>
+        public readonly List<StationSlot> CollectorsOff = new List<StationSlot>();
     }
 
     public sealed class SupplierPlanet
@@ -200,6 +208,8 @@ namespace RouteOptimizer
         public int Samples;
         /// <summary>New ILS demand slots still in their grace time (not counted in shortages yet).</summary>
         public int NewSlotsWaiting;
+        /// <summary>Per (planet, item): ILS left out because they are marked "collectors off on purpose".</summary>
+        public readonly Dictionary<(int planet, int item), int> HiddenCollectorsOff = new Dictionary<(int, int), int>();
         public readonly List<ItemShortage> Shortages = new List<ItemShortage>(); // only items with dry >= 1%, worst first
         public readonly List<PlanetAdvice> Planets = new List<PlanetAdvice>();   // worst first
         public readonly Dictionary<int, SupplierAdvice> Suppliers = new Dictionary<int, SupplierAdvice>();

@@ -136,6 +136,21 @@ changed. To ignore an item, tick "Don't alarm for this item".
 space left. It stops suggesting more ILS there, for every item, and is saved with the game. Untick it to get
 suggestions back.
 
+**No more ILS for an item:** in Supply planets, tick "Don't suggest more ILS for <item> (any planet)" for an item you
+won't need more of. No planet gets +ILS suggestions for it, and it is saved with the game.
+
+**Station numbers:** each starved planet lists its starved ILS by the number the game's station window shows
+(#planet-station, e.g. #5402-12).
+
+**Orbital Collector off (Hydrogen, Deuterium):** an ILS with Orbital Collector switched off doesn't fetch from gas giant
+collectors. When such an ILS runs dry with nothing on the way while collectors have stock, the cause reads "orbital
+collectors off" and the details say whether one, some or all of the starved ILS have it off, with their numbers.
+Some setups do this on purpose, to use locally made Hydrogen or Deuterium first while another ILS takes collector
+supply. Tick "Orbital Collector off on purpose" for one ILS, or the box for all ILS on the planet with it off; marked
+ILS are left out of shortages and the alarm. A mark only applies while that ILS's Orbital Collector stays off, so
+switching it back on makes the ILS count again. Marks are saved with the game and listed under the item list
+("Collectors off on purpose"), where they can be unmarked.
+
 **Orbital collectors** on gas giants count as suppliers (hydrogen, deuterium, fire ice, ...). They have no vessels
 of their own: the planets that ask for the item fetch it with their vessels, so they never run out of ships.
 
@@ -196,7 +211,10 @@ Windows 中文字体（微软雅黑等）。
   提示可用鼠标拖动到屏幕任意位置，位置会保存并在之后的游戏中保留；双击提示可恢复到屏幕顶部居中。
 - **暂停**：点击“暂停”后提示完全隐藏；暂停期间窗口顶部显示剩余时间和“取消暂停”按钮。
 - **修复后**：在窗口中为某物品设置航线或本地接收后，该物品会立即从提示中移除，并在 10 个游戏分钟内不再警报，让站点补货；之后若仍短缺，将立即再次警报。
+- **物品不再需要更多站**：在“供应星球”中勾选“不再建议为某物品增加站点（所有星球）”，任何星球都不再为该物品建议增加站点，随存档保存。
 - **没有空间放置更多站**：在“供应星球”中勾选“此星球没有空间再放置星际物流站”，即不再建议在该星球增加站点（适用于所有物品），随存档保存。
+- **站点编号**：每个断供星球列出断供的站，编号与游戏站点窗口一致（#星球-站点，例如 #5402-12）。
+- **关闭轨道采集器（氢、重氢）**：关闭了轨道采集器的站不会从气态巨星采集器取货。若此类站断供、无货在途而采集器有库存，原因显示为“轨道采集器已关闭”，详情会说明是一个、部分还是全部断供站关闭了该选项，并列出编号。有些布局是有意这样做的（优先使用本地生产的氢或重氢，由另一个站从采集器取货）。可为单个站勾选“有意关闭轨道采集器”，或勾选该星球所有关闭了此选项的站；已标记的站不计入短缺和警报。标记仅在该站的轨道采集器保持关闭时有效，重新打开后该站会再次计入。标记随存档保存，列在物品列表下方（“有意关闭轨道采集器”），可在那里取消标记。
 - **轨道采集器**：气态巨星上的轨道采集器也算作供应方（氢、重氢、可燃冰等），由需求星球派运输船来取货。
 - **新站等待**：新建造或新设置物品的星际物流站需求栏位，在最初 10 个游戏分钟内不计入短缺和警报（`ILS.NewIlsGraceMinutes`），
   让刚粘贴蓝图的星球先补货。读档时已存在的站会立即计入。
