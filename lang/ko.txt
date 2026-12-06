@@ -1,0 +1,530 @@
+# Route Optimizer - 한국어. AI 언어 모델 번역(최선을 다한 번역). 수정 환영.
+
+en: Route Optimizer: {0} route{1} switched off (not deleted)
+tr: Route Optimizer: 항로 {0}개를 껐습니다(삭제하지 않음)
+
+en: Route Optimizer: {0} route{1} switched back on
+tr: Route Optimizer: 항로 {0}개를 다시 켰습니다
+
+en: Route Optimizer: the change failed, see the BepInEx log
+tr: Route Optimizer: 변경에 실패했습니다. BepInEx 로그를 확인하세요
+
+en: Route Optimizer: {0} {1} route{2} set up for {3}
+tr: Route Optimizer: {3}에 {1} 항로 {0}개를 설정했습니다
+
+en: Route Optimizer: removed {0} route{1} it had added
+tr: Route Optimizer: 추가했던 항로 {0}개를 제거했습니다
+
+en: Route Optimizer: {0} ILS set to receive locally
+tr: Route Optimizer: ILS {0}개를 로컬 수신으로 설정했습니다
+
+en: Route Optimizer: {0} ILS set back to their previous local setting
+tr: Route Optimizer: ILS {0}개를 이전 로컬 설정으로 되돌렸습니다
+
+en: Marked: no room for more ILS on this planet. Its ILS can carry about {0}/min of the {1}/min it could export.
+tr: 표시됨: 이 행성에는 ILS를 더 놓을 자리가 없습니다. ILS로 수출 가능한 {1}/분 중 약 {0}/분을 운반할 수 있습니다.
+
+en: Marked: no more ILS wanted for this item. Its ILS can carry about {0}/min of the {1}/min it could export.
+tr: 표시됨: 이 아이템에는 ILS가 더 필요하지 않습니다. ILS로 수출 가능한 {1}/분 중 약 {0}/분을 운반할 수 있습니다.
+
+en: Orbital collectors: no vessels of their own, the planets that ask for it fetch it with their vessels. More ILS here won't help; more collectors make more.
+tr: 궤도 수집기: 자체 수송선이 없고, 요청하는 행성이 자기 수송선으로 가져갑니다. 여기에 ILS를 늘려도 소용없고, 수집기를 늘리면 더 많이 생산합니다.
+
+en:  Idle vessels wait to charge {0:0}% of the time: check the planet's power and these ILS' max charging power.
+tr:  대기 중인 수송선이 {0:0}%의 시간 동안 충전을 기다립니다: 행성의 전력과 이 ILS들의 최대 충전 전력을 확인하세요.
+
+en: measuring (needs a game minute of shipping)
+tr: 측정 중(1게임 분의 운송 필요)
+
+en: Throughput maximized. More ILS won't help.
+tr: 처리량이 최대입니다. ILS를 늘려도 소용없습니다.
+
+en: It can make more than its ILS can carry: more ILS would help.
+tr: ILS가 운반할 수 있는 양보다 더 만들 수 있습니다: ILS를 늘리면 도움이 됩니다.
+
+en:  (capped at {0})
+tr:  (최대 {0})
+
+en: Near its ILS limit ({0:0}% used). +{1} ILS{2} would let it ship all {3}/min.
+tr: ILS 한계에 가까움({0:0}% 사용). ILS +{1}개면 {3}/분을 모두 보낼 수 있습니다.
+
+en: OK now ({0:0}% of what its ILS can carry). It can make more than its ILS can carry: if demand grows past that, about {1} more ILS{2} would let it ship all {3}/min.
+tr: 지금은 괜찮음(ILS 운반 능력의 {0:0}%). ILS가 운반할 수 있는 양보다 더 만들 수 있으니, 수요가 늘면 ILS 약 {1}개를 더하면 {3}/분을 모두 보낼 수 있습니다.
+
+en: Near its ILS limit ({0:0}% used), but nothing is short and all suppliers together ship only {1:0}% of what their ILS can carry: more ILS here won't help now.
+tr: ILS 한계에 가깝지만({0:0}% 사용) 부족한 것은 없고, 모든 공급자를 합쳐도 ILS 운반 능력의 {1:0}%만 보냅니다: 지금 여기에 ILS를 늘려도 소용없습니다.
+
+en: {0} ILS
+tr: ILS {0}개
+
+en: {0} orbital collector{1}
+tr: 궤도 수집기 {0}개
+
+en: 0 ILS
+tr: ILS 0개
+
+en: make more
+tr: 더 생산
+
+en: raise the slot limit
+tr: 슬롯 한도 올리기
+
+en: trips too long
+tr: 운송 거리가 너무 김
+
+en: nothing dispatched
+tr: 발송 없음
+
+en: no idle ships
+tr: 놀고 있는 수송선 없음
+
+en: orbital collectors off
+tr: 궤도 수집기 꺼짐
+
+en: deliveries slow
+tr: 배송 느림
+
+en: No supply station has stock to ship: produce more.
+tr: 보낼 재고가 있는 공급 스테이션이 없습니다: 더 생산하세요.
+
+en: The slot limit is full counting what is on the way, so the station can't order more. Raise the limit.
+tr: 운송 중인 양까지 합쳐 슬롯 한도가 차서 스테이션이 더 주문할 수 없습니다. 한도를 올리세요.
+
+en: The slot is at its maximum with all of it on the way: more is used during a round trip than a full slot holds. Get it from closer: routes to nearer supply, or local supply on the planet.
+tr: 슬롯이 최대이고 모두 운송 중입니다: 왕복하는 동안 가득 찬 슬롯보다 더 많이 씁니다. 더 가까운 곳에서 가져오세요: 가까운 공급처로의 항로나 행성 내 로컬 공급.
+
+en: Nothing is on the way although suppliers have stock: check range, warpers, energy and route priority.
+tr: 공급자에게 재고가 있는데도 운송 중인 것이 없습니다: 범위, 워퍼, 에너지, 항로 우선순위를 확인하세요.
+
+en: Shipments are coming but the station has no idle ship to fetch more.
+tr: 배송은 오고 있지만 스테이션에 더 가져올 놀고 있는 수송선이 없습니다.
+
+en: Nothing is on the way, and the ILS has Orbital Collector switched off, so it can't fetch from the gas giant collectors that have stock. If that is deliberate (to use locally made supply first), mark it below.
+tr: 운송 중인 것이 없고 ILS의 궤도 수집기가 꺼져 있어, 재고가 있는 가스 행성 수집기에서 가져올 수 없습니다. 의도한 것이라면(로컬 생산을 먼저 사용) 아래에서 표시하세요.
+
+en: Shipments are coming and more could be ordered, but they arrive too slowly: supply stations may be busy or far away.
+tr: 배송이 오고 있고 더 주문할 수도 있지만 너무 느리게 도착합니다: 공급 스테이션이 바쁘거나 멀 수 있습니다.
+
+en: neither planet supplies it any more
+tr: 두 행성 모두 더 이상 공급하지 않음
+
+en: neither planet asks for it any more
+tr: 두 행성 모두 더 이상 요청하지 않음
+
+en: its supply stayed empty all window (mined out?)
+tr: 기간 내내 공급이 비어 있었음(고갈?)
+
+en: Route Optimizer
+tr: Route Optimizer
+
+en: (snoozed, {0} min left)  ILS shortage: {1}
+tr: (일시 중지, {0}분 남음)  ILS 부족: {1}
+
+en: ILS shortage: {0}
+tr: ILS 부족: {0}
+
+en: Unsnooze
+tr: 일시 중지 해제
+
+en: Snooze {0:0.#} min
+tr: {0:0.#}분 일시 중지
+
+en: Open Route Optimizer
+tr: Route Optimizer 열기
+
+en: {0} dry {1:0}% of the time ({2} ILS, {3})
+tr: {0} {1:0}%의 시간 동안 비어 있음 (ILS {2}개, {3})
+
+en: , worst {0} {1:0}%
+tr: , 최악 {0} {1:0}%
+
+en: {0} more
+tr: {0}개 더
+
+en: Shortages
+tr: 부족
+
+en: Supply planets
+tr: 공급 행성
+
+en: Some supply planets would ship more with more ILS
+tr: 일부 공급 행성은 ILS를 늘리면 더 많이 보낼 수 있습니다
+
+en: Route review ({0})
+tr: 항로 검토 ({0})
+
+en: Route review
+tr: 항로 검토
+
+en: Dashboard alarms ({0})
+tr: 대시보드 경보 ({0})
+
+en: Alarms from the Dashboard Alarms mod, set up from Dashboard charts (chart menu > "Add alarm..."). Tick to turn one on or off; Edit opens its settings. The same list is on Ctrl+Shift+A.
+tr: Dashboard Alarms 모드의 경보로, 대시보드 차트(차트 메뉴 > "경보 추가...")에서 설정합니다. 체크하면 켜고 끄며, 편집은 설정을 엽니다. 같은 목록은 Ctrl+Shift+A에도 있습니다.
+
+en: Measuring... the first results come after one game minute of running (not paused).
+tr: 측정 중... 첫 결과는 게임을 1분 동안 진행한 뒤(일시 정지 제외) 나옵니다.
+
+en: Alarm when an item's ILS are dry more than
+tr: 아이템의 ILS가 다음보다 오래 비어 있으면 경보:
+
+en: % of the time, or one planet's more than
+tr: % 시간, 또는 한 행성이 다음보다 오래:
+
+en: %
+tr: %
+
+en: Sound
+tr: 소리
+
+en: Alarm snoozed, {0} min left
+tr: 경보 일시 중지, {0}분 남음
+
+en: updated {0:0} s ago
+tr: {0:0}초 전 업데이트
+
+en: Short items (last game minute)
+tr: 부족한 아이템(최근 1게임 분)
+
+en: No item's ILS were dry 1% of the time, and no single ILS 10%. Nothing is short.
+tr: ILS가 1% 시간 동안 비었던 아이템도, 10% 비었던 단일 ILS도 없습니다. 부족한 것이 없습니다.
+
+en: Only ignored items are short.
+tr: 무시한 아이템만 부족합니다.
+
+en: {0} new ILS slot(s) still filling up, counted after {1:0.#} game minutes.
+tr: 새 ILS 슬롯 {0}개가 아직 채워지는 중이며 {1:0.#}게임 분 후에 집계됩니다.
+
+en: {0}{5}\n  dry {1:0.#}% · {2}/{3} ILS\n  {4}
+tr: {0}{5}\n  비어 있음 {1:0.#}% · {2}/{3} ILS\n  {4}
+
+en:  (ignored)
+tr:  (무시됨)
+
+en: Show ignored items ({0})
+tr: 무시한 아이템 보기 ({0})
+
+en: Select an item on the left.
+tr: 왼쪽에서 아이템을 선택하세요.
+
+en: Dry {0:0.#}% of the time; {1} of {2} demand ILS dry 10%+. Produced {3}/min, used {4}/min. Supply ILS {5:0}% full ({6}/{7} can ship now).
+tr: {0:0.#}%의 시간 동안 비어 있음; 수요 ILS {2}개 중 {1}개가 10% 이상 비어 있음. 생산 {3}/분, 사용 {4}/분. 공급 ILS {5:0}% 채워짐({6}/{7}개가 지금 발송 가능).
+
+en: Mostly: 
+tr: 주요 원인: 
+
+en: Fix applied: no alarm for this item for {0} more game minute(s) while its ILS catch up. If it is still short after that, it alarms again at once.
+tr: 조치 적용: ILS가 따라잡는 동안 이 아이템의 경보를 {0}게임 분 더 멈춥니다. 그 후에도 부족하면 즉시 다시 경보합니다.
+
+en: Don't alarm for this item
+tr: 이 아이템은 경보하지 않기
+
+en: Supply side
+tr: 공급 측
+
+en: Short of shipping capacity (ships all out half the time or more while stock stays 80%+ full): 
+tr: 운송 능력 부족(재고가 80% 이상인데 수송선이 절반 이상의 시간 동안 모두 나가 있음): 
+
+en: , 
+tr: , 
+
+en: {0} ({1}, {2:0}% full, ships all out {3:0}%)
+tr: {0} ({1}, {2:0}% 채워짐, 수송선 모두 나감 {3:0}%)
+
+en: . More {0} supply ILS there would ship more. {1}/{2} supplier planets still have idle ships.
+tr: . 그곳에 {0} 공급 ILS를 늘리면 더 보낼 수 있습니다. 공급 행성 {2}개 중 {1}개에 아직 놀고 있는 수송선이 있습니다.
+
+en: Some suppliers are short of shipping capacity, but {0} is marked "Don't suggest more ILS" in Supply planets.
+tr: 일부 공급자는 운송 능력이 부족하지만, {0}은(는) 공급 행성에서 "ILS 추가 제안 안 함"으로 표시되어 있습니다.
+
+en: Short of shipping capacity at 
+tr: 운송 능력 부족: 
+
+en: , but marked as having no room for more ILS: a nearer supplier, or more supply elsewhere, would help.
+tr: , 하지만 ILS를 더 놓을 자리가 없다고 표시됨: 더 가까운 공급자나 다른 곳의 공급 확대가 도움이 됩니다.
+
+en: No supplier planet is short of ships ({0}/{1} have idle ships most of the time): the number of supply ILS is not the limit.
+tr: 수송선이 부족한 공급 행성은 없습니다({1}개 중 {0}개가 대부분 놀고 있는 수송선 보유): 공급 ILS 수가 한계가 아닙니다.
+
+en: Show {0} supply planets
+tr: 공급 행성 {0}개 보기
+
+en: Most starved {0} ILS already have their full limit on the way, so getting it from closer (routes, local supply) helps more than extra supply ILS.
+tr: 부족한 {0} ILS 대부분은 이미 한도만큼 운송 중이므로, 공급 ILS를 늘리는 것보다 가까운 곳에서 가져오는 것(항로, 로컬 공급)이 더 도움이 됩니다.
+
+en: Starved planets ({0})
+tr: 부족한 행성 ({0})
+
+en: No single ILS was dry 10% of the time or more.
+tr: 10% 이상의 시간 동안 비었던 단일 ILS는 없습니다.
+
+en: {0}: {1} ILS dry {2:0}% of the time ({3})
+tr: {0}: ILS {1}개가 {2:0}%의 시간 동안 비어 있음 ({3})
+
+en: Now comes from {0} (average {1:0.0} LY).
+tr: 현재 {0}에서 옴(평균 {1:0.0}광년).
+
+en: {0} {1:0.0} LY {2:0}%
+tr: {0} {1:0.0}광년 {2:0}%
+
+en: No shipments on the way were seen.
+tr: 운송 중인 화물이 보이지 않습니다.
+
+en: Starved ILS (number as in the station window): 
+tr: 부족한 ILS(번호는 스테이션 창과 같음): 
+
+en: This planet has its own {0}: {1} local supplier{2} ({3} advanced miner{4}), {5:N0} in stock. {6} of the starved ILS don't receive it locally.
+tr: 이 행성에는 자체 {0}이(가) 있습니다: 로컬 공급자 {1}개(고급 채굴기 {3}대), 재고 {5:N0}. 부족한 ILS 중 {6}개는 이를 로컬로 받지 않습니다.
+
+en: {0} of them have no drones; they need drones to fetch locally.
+tr: 그중 {0}개는 드론이 없습니다. 로컬로 가져오려면 드론이 필요합니다.
+
+en: Set these {0} ILS to local receive
+tr: 이 ILS {0}개를 로컬 수신으로 설정
+
+en: Set the {0} slot of {1} starved ILS on {2} to local Demand? Their remote Demand, item and limit stay the same. Only these starved ILS change, not the supply ILS. They will share the planet's local {3} with the stations already taking it, so less may be left to export. You can undo this below.
+tr: {2}의 부족한 ILS {1}개의 {0} 슬롯을 로컬 수요로 설정할까요? 원격 수요, 아이템, 한도는 그대로입니다. 공급 ILS는 바뀌지 않고 이 부족한 ILS만 바뀝니다. 이미 받고 있는 스테이션과 행성의 로컬 {3}을(를) 나누므로 수출할 양이 줄 수 있습니다. 아래에서 되돌릴 수 있습니다.
+
+en: Set to local receive
+tr: 로컬 수신으로 설정
+
+en: {0} ILS on {1} set to receive {2} locally.
+tr: {1}의 ILS {0}개가 {2}을(를) 로컬로 받도록 설정했습니다.
+
+en: {0} of the starved ILS already receive {1} locally from {2} local supplier{3} ({4} advanced miner{5}, {6:N0} in stock), and still run dry: local supply isn't keeping up for them. Routes to nearby planets add to it.
+tr: 부족한 ILS 중 {0}개는 이미 로컬 공급자 {2}개(고급 채굴기 {4}대, 재고 {6:N0})로부터 {1}을(를) 로컬로 받지만 여전히 비어 있습니다: 로컬 공급이 따라가지 못합니다. 가까운 행성으로의 항로가 보충해 줍니다.
+
+en: No other planet has {0} in stock to route from.
+tr: 항로를 연결할 {0} 재고를 가진 다른 행성이 없습니다.
+
+en: Nearest {0} supply, closest first (tick the ones to route):
+tr: 가장 가까운 {0} 공급처, 가까운 순(항로를 만들 곳을 체크):
+
+en: {0} {1:0.0} LY ({2}, {3:0}% full){4}{5}
+tr: {0} {1:0.0}광년 ({2}, {3:0}% 채워짐){4}{5}
+
+en:  - route already set
+tr:  - 항로 이미 있음
+
+en:  - not closer than now
+tr:  - 지금보다 가깝지 않음
+
+en: {0} of the starved ILS are not on route priority "Prioritize"; routes are ignored for them until it is set.
+tr: 부족한 ILS 중 {0}개는 항로 우선순위가 "우선"이 아닙니다. 설정할 때까지 항로가 무시됩니다.
+
+en: Set up {0} {1} route{2}
+tr: {1} 항로 {0}개 설정
+
+en: Create {0} routes between {1} and {2}? They appear in the game's route screen with the comment "{3}" and can be removed there or with "Remove routes added by Route Optimizer" below.
+tr: {1}와(과) {2} 사이에 {0} 항로를 만들까요? 게임의 항로 화면에 "{3}" 메모와 함께 표시되며, 그곳에서 또는 아래의 "Route Optimizer가 추가한 항로 제거"로 지울 수 있습니다.
+
+en: Create routes
+tr: 항로 만들기
+
+en: {0} {1} route{2} set up for {3}: {4}. They show in the game's route screen.
+tr: {3}에 {1} 항로 {0}개 설정: {4}. 게임의 항로 화면에 표시됩니다.
+
+en: Those {0} routes for {1} already existed.
+tr: {1}에 대한 그 {0} 항로들은 이미 있었습니다.
+
+en:  and {0} more
+tr:  외 {0}개
+
+en: The starved ILS has Orbital Collector switched off
+tr: 부족한 ILS의 궤도 수집기가 꺼져 있습니다
+
+en: All {0} starved ILS have Orbital Collector switched off
+tr: 부족한 ILS {0}개 모두 궤도 수집기가 꺼져 있습니다
+
+en: {0} of the {1} starved ILS {2} Orbital Collector switched off
+tr: 부족한 ILS {1}개 중 {0}개의 궤도 수집기가 꺼져 있습니다
+
+en:  ({0}): {1} fetch {2} from gas giant collectors, only from planet ILS. If that is an accident, switch Orbital Collector on in the station window. If it is deliberate (to use locally made {3} first while another ILS takes collector supply), tick below: marked ILS are left out of shortages and the alarm while their Orbital Collector stays off.
+tr:  ({0}): 가스 행성 수집기에서 {2}을(를) 가져오지 않고 행성 ILS에서만 가져옵니다. 실수라면 스테이션 창에서 궤도 수집기를 켜세요. 의도한 것이라면(다른 ILS가 수집기 공급을 받는 동안 로컬 생산한 {3}을(를) 먼저 사용) 아래에서 체크하세요: 표시된 ILS는 궤도 수집기가 꺼져 있는 동안 부족과 경보에서 제외됩니다.
+
+en: ILS {0}: Orbital Collector off on purpose for {1}
+tr: ILS {0}: {1}을(를) 위해 궤도 수집기를 일부러 끔
+
+en: All ILS on {0} with Orbital Collector off: off on purpose for {1}
+tr: {0}에서 궤도 수집기가 꺼진 모든 ILS: {1}을(를) 위해 일부러 끔
+
+en: Collectors off on purpose ({0} ILS left out)
+tr: 일부러 끈 수집기 (ILS {0}개 제외)
+
+en: {0}, all ILS, {1} ({2} left out)
+tr: {0}, 모든 ILS, {1} ({2}개 제외)
+
+en: Unmark
+tr: 표시 해제
+
+en: {0} ILS #{1}-{2}, {3}
+tr: {0} ILS #{1}-{2}, {3}
+
+en: Planets that get an item from farther away than they need to, short or not. A nearer planet with stock, spare ships (out or charging under half the time) and no route yet must hold for {0} game minutes in a row before it shows. "Add route" adds the nearer supplier. "Replace" also switches off (doesn't delete) this planet's routes for the item to farther suppliers, because the game shares trips between all routed suppliers. Ship and warp estimates use round-trip times measured by distance, at your current vessel speed when the box below is ticked.
+tr: 필요 이상으로 먼 곳에서 아이템을 가져오는 행성(부족 여부와 관계없이). 재고와 여유 수송선(나가 있거나 충전 중인 시간이 절반 미만)이 있고 아직 항로가 없는 더 가까운 행성이 {0}게임 분 연속으로 조건을 유지해야 표시됩니다. "항로 추가"는 더 가까운 공급자를 추가합니다. "교체"는 이 행성의 해당 아이템에 대한 더 먼 공급자로의 항로도 끕니다(삭제 안 함). 게임은 항로가 연결된 모든 공급자에게 운항을 나누기 때문입니다. 수송선과 워프 추정은 거리별로 측정한 왕복 시간을 쓰며, 아래 상자를 체크하면 현재 수송선 속도를 씁니다.
+
+en: Make suggestions based on my current vessel speed (Logistics Carrier Engine research)
+tr: 현재 수송선 속도(물류 수송선 엔진 연구)를 기준으로 제안
+
+en: now: vessel {0:#,0} m/s, warp {1:#,0} m/s; 10 LY round trip about {2:0} s
+tr: 현재: 수송선 {0:#,0} m/s, 워프 {1:#,0} m/s; 10광년 왕복 약 {2:0}초
+
+en: using level 84: 10 LY round trip about {0:0} s
+tr: 레벨 84 기준: 10광년 왕복 약 {0:0}초
+
+en: Shorter routes ({0})
+tr: 더 짧은 항로 ({0})
+
+en: None right now.
+tr: 지금은 없습니다.
+
+en: {0} more being watched (shown once they hold {1} minutes in a row).
+tr: {0}개 더 관찰 중({1}분 연속 유지되면 표시).
+
+en: Routes that no longer do anything ({0})
+tr: 더 이상 쓸모없는 항로 ({0})
+
+en: None.
+tr: 없음.
+
+en:  (added by Route Optimizer)
+tr:  (Route Optimizer가 추가)
+
+en: Switch off
+tr: 끄기
+
+en: Switched off {0} route (not deleted). Switch it back on below.
+tr: {0} 항로를 껐습니다(삭제 안 함). 아래에서 다시 켤 수 있습니다.
+
+en: Show dismissed suggestions again ({0})
+tr: 무시한 제안 다시 보기 ({0})
+
+en: Now from 
+tr: 현재 공급처: 
+
+en:  (average {0:0.0} LY).
+tr:  (평균 {0:0.0}광년).
+
+en: , in the same star system
+tr: , 같은 항성계 안
+
+en: Nearer: {0}, {1:0.0} LY ({2}, {3:0}% full; your vessels fetch it){4}.
+tr: 더 가까움: {0}, {1:0.0}광년 ({2}, {3:0}% 채워짐; 당신의 수송선이 가져옴){4}.
+
+en: Nearer: {0}, {1:0.0} LY ({2}, {3:0}% full, ships out or charging {4:0}% of the time){5}.
+tr: 더 가까움: {0}, {1:0.0}광년 ({2}, {3:0}% 채워짐, 수송선 나감·충전 {4:0}%의 시간){5}.
+
+en: If all of it came from there: round trips about {0:0}% shorter, about {1:0.0} of the {2:0.0} ships on the way freed{3}.
+tr: 모두 그곳에서 온다면: 왕복이 약 {0:0}% 짧아지고, 운송 중인 수송선 {2:0.0}척 중 약 {1:0.0}척이 여유가 생깁니다{3}.
+
+en: , about {0:0} fewer warp trips an hour
+tr: , 시간당 워프 운항 약 {0:0}회 감소
+
+en: Add route
+tr: 항로 추가
+
+en: {0} route {1} <-> {2} set up{3}. Give it about 10 minutes to take over.
+tr: {0} 항로 {1} <-> {2} 설정됨{3}. 넘겨받기까지 약 10분 기다려 주세요.
+
+en: Replace ({0} farther route{1})
+tr: 교체 (더 먼 항로 {0}개)
+
+en: Add a {0} route {1} <-> {2} and switch off (not delete) {3}'s {4} routes to {5}? Those suppliers can still ship when nothing nearer can. Switch them back on with the button at the bottom.
+tr: {0} 항로 {1} <-> {2}를 추가하고 {3}의 {4} 항로 중 {5}로 가는 것을 끌까요(삭제 안 함)? 그 공급자들은 더 가까운 곳이 보낼 수 없을 때 여전히 보낼 수 있습니다. 아래 버튼으로 다시 켤 수 있습니다.
+
+en: Replace
+tr: 교체
+
+en: {0} route {1} <-> {2} set up and {3} farther route{4} switched off.
+tr: {0} 항로 {1} <-> {2}를 설정하고 더 먼 항로 {3}개를 껐습니다.
+
+en: Dismiss
+tr: 무시
+
+en: Won't suggest {0} for {1}'s {2} again (saved with the game).
+tr: {1}의 {2}에 {0}을(를) 다시 제안하지 않습니다(게임과 함께 저장).
+
+en: Items shipped by ILS
+tr: ILS로 보내는 아이템
+
+en:  (no more ILS)
+tr:  (ILS 추가 불필요)
+
+en: \n  {0} planets
+tr: \n  행성 {0}개
+
+en:  · +{0} ILS would help
+tr:  · ILS +{0}개면 도움
+
+en: Show "no more ILS" items ({0})
+tr: "ILS 추가 불필요" 아이템 보기 ({0})
+
+en: No item is shipped by ILS yet.
+tr: 아직 ILS로 보내는 아이템이 없습니다.
+
+en: {0}: supplier planets
+tr: {0}: 공급 행성
+
+en: Don't suggest more ILS for {0} (any planet)
+tr: {0}에 ILS 추가 제안 안 함 (모든 행성)
+
+en: Per minute, over the last game minute. "Can export" is the game's max production at your current research (the Production stats figure, so it rises with Vein Utilization) minus what the planet uses itself. "ILS can carry" is an estimate of the most its supply ILS can move: its vessels not busy with other items, full loads, at your current vessel speed and its average shipping distance, plus what other planets' vessels fetch from it now. When it can export more than its ILS can carry and its ILS are already 75%+ used, +ILS is how many more would carry it all; below 75%, demand is the limit, not its ILS. "Ships out" is how often all its vessels are away; "Charging" how often idle vessels lack the energy for a ~10 LY warp trip.
+tr: 분당, 최근 1게임 분 기준. "수출 가능"은 현재 연구 수준에서 게임의 최대 생산(생산 통계 수치이므로 광맥 활용도와 함께 오름)에서 행성 자체 사용량을 뺀 값입니다. "ILS 운반 능력"은 공급 ILS가 옮길 수 있는 최대량 추정치입니다: 다른 아이템에 쓰이지 않는 수송선, 가득 실음, 현재 수송선 속도와 평균 운송 거리, 그리고 다른 행성 수송선이 지금 가져가는 양. ILS가 운반할 수 있는 것보다 더 수출할 수 있고 ILS 사용률이 이미 75% 이상이면 +ILS는 모두 운반하는 데 필요한 추가 수입니다. 75% 미만이면 한계는 ILS가 아니라 수요입니다. "수송선 나감"은 모든 수송선이 나가 있는 빈도, "충전"은 대기 수송선이 약 10광년 워프에 필요한 에너지가 없는 빈도입니다.
+
+en:  OC
+tr:  OC
+
+en: counting
+tr: 집계 중
+
+en: No room for more ILS on this planet (stop suggesting them, for every item)
+tr: 이 행성에는 ILS를 더 놓을 자리가 없음(모든 아이템에 대해 제안 중지)
+
+en: {0} planet(s) are near their ILS limit for {1}: {2} more supply ILS would let them ship all they can make.
+tr: {1}에 대해 ILS 한계에 가까운 행성 {0}개: 공급 ILS {2}개를 더하면 만들 수 있는 것을 모두 보낼 수 있습니다.
+
+en: No {0} supplier is near its ILS limit: more ILS won't help now.
+tr: ILS 한계에 가까운 {0} 공급자가 없습니다: 지금 ILS를 늘려도 소용없습니다.
+
+en: Remove routes added by Route Optimizer ({0})
+tr: Route Optimizer가 추가한 항로 제거 ({0})
+
+en: Remove the {0} route{1} Route Optimizer created? Routes you made yourself are not touched.
+tr: Route Optimizer가 만든 항로 {0}개를 제거할까요? 직접 만든 항로는 건드리지 않습니다.
+
+en: Remove routes
+tr: 항로 제거
+
+en: Removed {0} route(s) Route Optimizer had added. The list updates within a game minute.
+tr: Route Optimizer가 추가한 항로 {0}개를 제거했습니다. 목록은 1게임 분 안에 갱신됩니다.
+
+en: Undo local receive changes ({0})
+tr: 로컬 수신 변경 되돌리기 ({0})
+
+en: Set the {0} ILS slot{1} Route Optimizer changed back to their previous local setting?
+tr: Route Optimizer가 바꾼 ILS 슬롯 {0}개를 이전 로컬 설정으로 되돌릴까요?
+
+en: Undo
+tr: 되돌리기
+
+en: {0} ILS set back to their previous local setting.
+tr: ILS {0}개를 이전 로컬 설정으로 되돌렸습니다.
+
+en: Switch routes back on ({0})
+tr: 항로 다시 켜기 ({0})
+
+en: Switch back on the {0} route{1} Route Optimizer switched off?
+tr: Route Optimizer가 끈 항로 {0}개를 다시 켤까요?
+
+en: Switch on
+tr: 켜기
+
+en: {0} route(s) switched back on.
+tr: 항로 {0}개를 다시 켰습니다.
+
+en: Close
+tr: 닫기
+
+en: Cancel
+tr: 취소
+

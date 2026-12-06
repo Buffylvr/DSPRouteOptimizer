@@ -9,8 +9,8 @@ namespace RouteOptimizer
     /// An IMGUI skin themed after the game's UI: the game's own font, dark translucent navy panels with a
     /// title band, cyan accents and borders, flat buttons with hover/pressed states, game-style
     /// checkboxes and dark input fields. Built lazily inside OnGUI (GUI.skin is only valid there).
-    /// Shared look: this file is kept identical in Dashboard Alarms and Route Optimizer (only the namespace
-    /// differs), so the author's mods look the same everywhere. Change both together.
+    /// Shared look: this file is kept identical in Dashboard Alarms, Route Optimizer and WaldoVeins (only the namespace
+    /// differs), so the author's mods look the same everywhere. Change all together.
     /// </summary>
     internal static class GameSkin
     {
@@ -44,7 +44,7 @@ namespace RouteOptimizer
         {
             get
             {
-                if (skin == null || builtZh != L.Zh)
+                if (skin == null || builtFor != L.Current)
                 {
                     Build(); // first use, or the game's language changed
                 }
@@ -56,12 +56,12 @@ namespace RouteOptimizer
         {
             skin = UnityEngine.Object.Instantiate(GUI.skin);
             skin.hideFlags = HideFlags.HideAndDontSave;
-            builtZh = L.Zh;
+            builtFor = L.Current;
             GameFont = FindGameFont();
-            if (builtZh && !CanDrawChinese(GameFont))
+            if (!CanDraw(GameFont, Probe(builtFor)))
             {
-                // the game's Latin UI font has no Chinese glyphs: use a Chinese Windows font
-                GameFont = ChineseOsFont() ?? GameFont;
+                // the game's UI font has no glyphs for this language: use a Windows font that has them
+                GameFont = OsFont(builtFor) ?? GameFont;
             }
             if (GameFont != null)
             {
@@ -238,18 +238,42 @@ namespace RouteOptimizer
             GUI.color = oldColor;
         }
 
-        private static bool builtZh;
+        private static L.Lang builtFor = (L.Lang)(-1);
 
-        private static bool CanDrawChinese(Font f)
+        /// <summary>Letters a font must have to show the language (none needed for Latin-script languages).</summary>
+        private static string Probe(L.Lang l)
         {
+            switch (l)
+            {
+                case L.Lang.Chinese: return "中文警报";
+                case L.Lang.Japanese: return "日本語の警報";
+                case L.Lang.Korean: return "한국어경보";
+                case L.Lang.Russian: return "ЖЩЯжщя";
+                default: return "";
+            }
+        }
+
+        private static bool CanDraw(Font f, string probe)
+        {
+            if (probe.Length == 0)
+            {
+                return true;
+            }
             if (f == null)
             {
                 return false;
             }
             try
             {
-                f.RequestCharactersInTexture("中文警报");
-                return f.HasCharacter('中') && f.HasCharacter('报');
+                f.RequestCharactersInTexture(probe);
+                foreach (char c in probe)
+                {
+                    if (!f.HasCharacter(c))
+                    {
+                        return false;
+                    }
+                }
+                return true;
             }
             catch
             {
@@ -257,20 +281,29 @@ namespace RouteOptimizer
             }
         }
 
-        private static Font ChineseOsFont()
+        private static Font OsFont(L.Lang l)
         {
+            string[] names;
+            switch (l)
+            {
+                case L.Lang.Chinese: names = new[] { "Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "DengXian", "SimSun" }; break;
+                case L.Lang.Japanese: names = new[] { "Yu Gothic UI", "Meiryo UI", "Meiryo", "MS Gothic" }; break;
+                case L.Lang.Korean: names = new[] { "Malgun Gothic", "Gulim", "Dotum" }; break;
+                case L.Lang.Russian: names = new[] { "Segoe UI", "Arial", "Tahoma" }; break;
+                default: return null;
+            }
             try
             {
-                Font f = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "DengXian", "SimSun" }, 14);
+                Font f = Font.CreateDynamicFontFromOSFont(names, 14);
                 if (f != null)
                 {
-                    Plugin.Log?.LogInfo("Alarm windows use a Chinese system font: " + string.Join(", ", f.fontNames ?? new string[0]));
+                    Plugin.Log?.LogInfo("Windows use a system font for " + l + ": " + string.Join(", ", f.fontNames ?? new string[0]));
                 }
                 return f;
             }
             catch (Exception e)
             {
-                Plugin.Log?.LogWarning("Could not load a Chinese system font: " + e.Message);
+                Plugin.Log?.LogWarning("Could not load a system font for " + l + ": " + e.Message);
                 return null;
             }
         }

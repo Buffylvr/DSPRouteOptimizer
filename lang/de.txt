@@ -1,0 +1,530 @@
+# Route Optimizer - Deutsch. Von einem KI-Sprachmodell übersetzt, nach bestem Bemühen. Korrekturen willkommen.
+
+en: Route Optimizer: {0} route{1} switched off (not deleted)
+tr: Route Optimizer: {0} Route(n) ausgeschaltet (nicht gelöscht)
+
+en: Route Optimizer: {0} route{1} switched back on
+tr: Route Optimizer: {0} Route(n) wieder eingeschaltet
+
+en: Route Optimizer: the change failed, see the BepInEx log
+tr: Route Optimizer: Die Änderung ist fehlgeschlagen, siehe BepInEx-Log
+
+en: Route Optimizer: {0} {1} route{2} set up for {3}
+tr: Route Optimizer: {0} {1}-Route(n) für {3} eingerichtet
+
+en: Route Optimizer: removed {0} route{1} it had added
+tr: Route Optimizer: {0} selbst hinzugefügte Route(n) entfernt
+
+en: Route Optimizer: {0} ILS set to receive locally
+tr: Route Optimizer: {0} ILS auf lokalen Empfang gestellt
+
+en: Route Optimizer: {0} ILS set back to their previous local setting
+tr: Route Optimizer: {0} ILS auf ihre vorherige lokale Einstellung zurückgesetzt
+
+en: Marked: no room for more ILS on this planet. Its ILS can carry about {0}/min of the {1}/min it could export.
+tr: Markiert: kein Platz für weitere ILS auf diesem Planeten. Seine ILS können etwa {0}/min der {1}/min transportieren, die er exportieren könnte.
+
+en: Marked: no more ILS wanted for this item. Its ILS can carry about {0}/min of the {1}/min it could export.
+tr: Markiert: keine weiteren ILS für diesen Gegenstand gewünscht. Seine ILS können etwa {0}/min der {1}/min transportieren, die er exportieren könnte.
+
+en: Orbital collectors: no vessels of their own, the planets that ask for it fetch it with their vessels. More ILS here won't help; more collectors make more.
+tr: Orbitalsammler: keine eigenen Frachter, die anfragenden Planeten holen es mit ihren Frachtern. Mehr ILS hier helfen nicht; mehr Sammler fördern mehr.
+
+en:  Idle vessels wait to charge {0:0}% of the time: check the planet's power and these ILS' max charging power.
+tr:  Freie Frachter warten {0:0}% der Zeit aufs Laden: prüfe die Energie des Planeten und die max. Ladeleistung dieser ILS.
+
+en: measuring (needs a game minute of shipping)
+tr: Messung läuft (braucht eine Spielminute Versand)
+
+en: Throughput maximized. More ILS won't help.
+tr: Durchsatz am Maximum. Mehr ILS helfen nicht.
+
+en: It can make more than its ILS can carry: more ILS would help.
+tr: Er kann mehr herstellen, als seine ILS transportieren können: mehr ILS würden helfen.
+
+en:  (capped at {0})
+tr:  (begrenzt auf {0})
+
+en: Near its ILS limit ({0:0}% used). +{1} ILS{2} would let it ship all {3}/min.
+tr: Nahe am ILS-Limit ({0:0}% genutzt). +{1} ILS würden alle {3}/min verschiffen.
+
+en: OK now ({0:0}% of what its ILS can carry). It can make more than its ILS can carry: if demand grows past that, about {1} more ILS{2} would let it ship all {3}/min.
+tr: Jetzt in Ordnung ({0:0}% dessen, was seine ILS tragen können). Er kann mehr herstellen, als seine ILS tragen: Steigt der Bedarf darüber, würden etwa {1} weitere ILS alle {3}/min verschiffen.
+
+en: Near its ILS limit ({0:0}% used), but nothing is short and all suppliers together ship only {1:0}% of what their ILS can carry: more ILS here won't help now.
+tr: Nahe am ILS-Limit ({0:0}% genutzt), aber nichts fehlt und alle Lieferanten zusammen verschiffen nur {1:0}% dessen, was ihre ILS tragen können: mehr ILS hier helfen jetzt nicht.
+
+en: {0} ILS
+tr: {0} ILS
+
+en: {0} orbital collector{1}
+tr: {0} Orbitalsammler
+
+en: 0 ILS
+tr: 0 ILS
+
+en: make more
+tr: mehr herstellen
+
+en: raise the slot limit
+tr: Slot-Limit erhöhen
+
+en: trips too long
+tr: Fahrten zu lang
+
+en: nothing dispatched
+tr: nichts entsandt
+
+en: no idle ships
+tr: keine freien Frachter
+
+en: orbital collectors off
+tr: Orbitalsammler aus
+
+en: deliveries slow
+tr: Lieferungen zu langsam
+
+en: No supply station has stock to ship: produce more.
+tr: Keine Lieferstation hat Bestand zum Verschiffen: mehr herstellen.
+
+en: The slot limit is full counting what is on the way, so the station can't order more. Raise the limit.
+tr: Das Slot-Limit ist inklusive Unterwegs-Ware voll, die Station kann nicht mehr bestellen. Limit erhöhen.
+
+en: The slot is at its maximum with all of it on the way: more is used during a round trip than a full slot holds. Get it from closer: routes to nearer supply, or local supply on the planet.
+tr: Der Slot ist am Maximum und alles ist unterwegs: während einer Rundfahrt wird mehr verbraucht, als ein voller Slot fasst. Hole es näher: Routen zu näheren Lieferanten oder lokale Versorgung auf dem Planeten.
+
+en: Nothing is on the way although suppliers have stock: check range, warpers, energy and route priority.
+tr: Nichts ist unterwegs, obwohl Lieferanten Bestand haben: prüfe Reichweite, Warper, Energie und Routenpriorität.
+
+en: Shipments are coming but the station has no idle ship to fetch more.
+tr: Lieferungen kommen, aber die Station hat keinen freien Frachter, um mehr zu holen.
+
+en: Nothing is on the way, and the ILS has Orbital Collector switched off, so it can't fetch from the gas giant collectors that have stock. If that is deliberate (to use locally made supply first), mark it below.
+tr: Nichts ist unterwegs, und der Orbitalsammler der ILS ist ausgeschaltet, sie kann also nicht von den Gasriesen-Sammlern mit Bestand holen. Ist das Absicht (erst lokal Hergestelltes nutzen), markiere sie unten.
+
+en: Shipments are coming and more could be ordered, but they arrive too slowly: supply stations may be busy or far away.
+tr: Lieferungen kommen und es könnte mehr bestellt werden, aber sie kommen zu langsam an: Lieferstationen sind evtl. ausgelastet oder weit weg.
+
+en: neither planet supplies it any more
+tr: keiner der beiden Planeten liefert es noch
+
+en: neither planet asks for it any more
+tr: keiner der beiden Planeten fragt es noch an
+
+en: its supply stayed empty all window (mined out?)
+tr: seine Lieferung blieb das ganze Fenster leer (abgebaut?)
+
+en: Route Optimizer
+tr: Route Optimizer
+
+en: (snoozed, {0} min left)  ILS shortage: {1}
+tr: (stumm, noch {0} Min.)  ILS-Mangel: {1}
+
+en: ILS shortage: {0}
+tr: ILS-Mangel: {0}
+
+en: Unsnooze
+tr: Stumm aufheben
+
+en: Snooze {0:0.#} min
+tr: {0:0.#} Min. stumm
+
+en: Open Route Optimizer
+tr: Route Optimizer öffnen
+
+en: {0} dry {1:0}% of the time ({2} ILS, {3})
+tr: {0} leer {1:0}% der Zeit ({2} ILS, {3})
+
+en: , worst {0} {1:0}%
+tr: , am schlimmsten {0} {1:0}%
+
+en: {0} more
+tr: {0} weitere
+
+en: Shortages
+tr: Mangel
+
+en: Supply planets
+tr: Lieferplaneten
+
+en: Some supply planets would ship more with more ILS
+tr: Einige Lieferplaneten würden mit mehr ILS mehr verschiffen
+
+en: Route review ({0})
+tr: Routenprüfung ({0})
+
+en: Route review
+tr: Routenprüfung
+
+en: Dashboard alarms ({0})
+tr: Dashboard-Alarme ({0})
+
+en: Alarms from the Dashboard Alarms mod, set up from Dashboard charts (chart menu > "Add alarm..."). Tick to turn one on or off; Edit opens its settings. The same list is on Ctrl+Shift+A.
+tr: Alarme des Mods Dashboard Alarms, eingerichtet über Dashboard-Diagramme (Diagrammmenü > „Alarm hinzufügen...“). Ankreuzen schaltet einen ein oder aus; Bearbeiten öffnet seine Einstellungen. Dieselbe Liste gibt es mit Strg+Umschalt+A.
+
+en: Measuring... the first results come after one game minute of running (not paused).
+tr: Messung... erste Ergebnisse nach einer laufenden Spielminute (nicht pausiert).
+
+en: Alarm when an item's ILS are dry more than
+tr: Alarm, wenn die ILS eines Gegenstands leer sind, mehr als
+
+en: % of the time, or one planet's more than
+tr: % der Zeit, oder die eines Planeten mehr als
+
+en: %
+tr: %
+
+en: Sound
+tr: Ton
+
+en: Alarm snoozed, {0} min left
+tr: Alarm stumm, noch {0} Min.
+
+en: updated {0:0} s ago
+tr: vor {0:0} s aktualisiert
+
+en: Short items (last game minute)
+tr: Knappe Gegenstände (letzte Spielminute)
+
+en: No item's ILS were dry 1% of the time, and no single ILS 10%. Nothing is short.
+tr: Die ILS keines Gegenstands waren 1 % der Zeit leer, und keine einzelne ILS 10 %. Nichts fehlt.
+
+en: Only ignored items are short.
+tr: Nur ignorierte Gegenstände sind knapp.
+
+en: {0} new ILS slot(s) still filling up, counted after {1:0.#} game minutes.
+tr: {0} neue ILS-Slot(s) füllen sich noch, gezählt nach {1:0.#} Spielminuten.
+
+en: {0}{5}\n  dry {1:0.#}% · {2}/{3} ILS\n  {4}
+tr: {0}{5}\n  leer {1:0.#}% · {2}/{3} ILS\n  {4}
+
+en:  (ignored)
+tr:  (ignoriert)
+
+en: Show ignored items ({0})
+tr: Ignorierte Gegenstände zeigen ({0})
+
+en: Select an item on the left.
+tr: Wähle links einen Gegenstand.
+
+en: Dry {0:0.#}% of the time; {1} of {2} demand ILS dry 10%+. Produced {3}/min, used {4}/min. Supply ILS {5:0}% full ({6}/{7} can ship now).
+tr: Leer {0:0.#}% der Zeit; {1} von {2} Bedarfs-ILS 10 %+ leer. Hergestellt {3}/min, verbraucht {4}/min. Liefer-ILS {5:0}% voll ({6}/{7} können jetzt verschiffen).
+
+en: Mostly: 
+tr: Hauptsächlich: 
+
+en: Fix applied: no alarm for this item for {0} more game minute(s) while its ILS catch up. If it is still short after that, it alarms again at once.
+tr: Korrektur angewandt: noch {0} Spielminute(n) kein Alarm für diesen Gegenstand, bis seine ILS aufgeholt haben. Fehlt er danach noch, alarmiert es sofort wieder.
+
+en: Don't alarm for this item
+tr: Für diesen Gegenstand nicht alarmieren
+
+en: Supply side
+tr: Lieferseite
+
+en: Short of shipping capacity (ships all out half the time or more while stock stays 80%+ full): 
+tr: Zu wenig Versandkapazität (Frachter die Hälfte der Zeit oder öfter alle unterwegs, während der Bestand 80 %+ voll bleibt): 
+
+en: , 
+tr: , 
+
+en: {0} ({1}, {2:0}% full, ships all out {3:0}%)
+tr: {0} ({1}, {2:0}% voll, Frachter alle unterwegs {3:0}%)
+
+en: . More {0} supply ILS there would ship more. {1}/{2} supplier planets still have idle ships.
+tr: . Mehr {0}-Liefer-ILS dort würden mehr verschiffen. {1}/{2} Lieferplaneten haben noch freie Frachter.
+
+en: Some suppliers are short of shipping capacity, but {0} is marked "Don't suggest more ILS" in Supply planets.
+tr: Einige Lieferanten haben zu wenig Versandkapazität, aber {0} ist in Lieferplaneten mit „Keine weiteren ILS vorschlagen“ markiert.
+
+en: Short of shipping capacity at 
+tr: Zu wenig Versandkapazität bei 
+
+en: , but marked as having no room for more ILS: a nearer supplier, or more supply elsewhere, would help.
+tr: , aber als ohne Platz für weitere ILS markiert: ein näherer Lieferant oder mehr Versorgung anderswo würde helfen.
+
+en: No supplier planet is short of ships ({0}/{1} have idle ships most of the time): the number of supply ILS is not the limit.
+tr: Kein Lieferplanet hat zu wenig Frachter ({0}/{1} haben meist freie Frachter): die Zahl der Liefer-ILS ist nicht die Grenze.
+
+en: Show {0} supply planets
+tr: {0} Lieferplaneten zeigen
+
+en: Most starved {0} ILS already have their full limit on the way, so getting it from closer (routes, local supply) helps more than extra supply ILS.
+tr: Die meisten knappen {0}-ILS haben schon ihr volles Limit unterwegs, daher hilft näheres Beschaffen (Routen, lokal) mehr als zusätzliche Liefer-ILS.
+
+en: Starved planets ({0})
+tr: Unterversorgte Planeten ({0})
+
+en: No single ILS was dry 10% of the time or more.
+tr: Keine einzelne ILS war 10 % der Zeit oder mehr leer.
+
+en: {0}: {1} ILS dry {2:0}% of the time ({3})
+tr: {0}: {1} ILS leer {2:0}% der Zeit ({3})
+
+en: Now comes from {0} (average {1:0.0} LY).
+tr: Kommt jetzt von {0} (Durchschnitt {1:0.0} LJ).
+
+en: {0} {1:0.0} LY {2:0}%
+tr: {0} {1:0.0} LJ {2:0}%
+
+en: No shipments on the way were seen.
+tr: Keine Lieferungen unterwegs gesehen.
+
+en: Starved ILS (number as in the station window): 
+tr: Unterversorgte ILS (Nummer wie im Stationsfenster): 
+
+en: This planet has its own {0}: {1} local supplier{2} ({3} advanced miner{4}), {5:N0} in stock. {6} of the starved ILS don't receive it locally.
+tr: Dieser Planet hat eigenes {0}: {1} lokale(r) Lieferant(en) ({3} fortgeschrittene Bergbaumaschine(n)), {5:N0} auf Lager. {6} der unterversorgten ILS empfangen es nicht lokal.
+
+en: {0} of them have no drones; they need drones to fetch locally.
+tr: {0} davon haben keine Drohnen; sie brauchen Drohnen, um lokal zu holen.
+
+en: Set these {0} ILS to local receive
+tr: Diese {0} ILS auf lokalen Empfang stellen
+
+en: Set the {0} slot of {1} starved ILS on {2} to local Demand? Their remote Demand, item and limit stay the same. Only these starved ILS change, not the supply ILS. They will share the planet's local {3} with the stations already taking it, so less may be left to export. You can undo this below.
+tr: Den {0}-Slot von {1} unterversorgten ILS auf {2} auf lokalen Bedarf stellen? Ihr interstellarer Bedarf, Gegenstand und Limit bleiben gleich. Nur diese ILS ändern sich, nicht die Liefer-ILS. Sie teilen sich das lokale {3} des Planeten mit den Stationen, die es schon nehmen, daher bleibt evtl. weniger zum Export. Unten rückgängig machbar.
+
+en: Set to local receive
+tr: Auf lokalen Empfang stellen
+
+en: {0} ILS on {1} set to receive {2} locally.
+tr: {0} ILS auf {1} empfangen {2} jetzt lokal.
+
+en: {0} of the starved ILS already receive {1} locally from {2} local supplier{3} ({4} advanced miner{5}, {6:N0} in stock), and still run dry: local supply isn't keeping up for them. Routes to nearby planets add to it.
+tr: {0} der unterversorgten ILS empfangen {1} bereits lokal von {2} lokalen Lieferant(en) ({4} fortgeschrittene Bergbaumaschine(n), {6:N0} auf Lager) und laufen trotzdem leer: die lokale Versorgung kommt nicht nach. Routen zu nahen Planeten ergänzen sie.
+
+en: No other planet has {0} in stock to route from.
+tr: Kein anderer Planet hat {0} auf Lager für eine Route.
+
+en: Nearest {0} supply, closest first (tick the ones to route):
+tr: Nächste {0}-Lieferung, nächste zuerst (ankreuzen, was verbunden werden soll):
+
+en: {0} {1:0.0} LY ({2}, {3:0}% full){4}{5}
+tr: {0} {1:0.0} LJ ({2}, {3:0}% voll){4}{5}
+
+en:  - route already set
+tr:  - Route besteht schon
+
+en:  - not closer than now
+tr:  - nicht näher als jetzt
+
+en: {0} of the starved ILS are not on route priority "Prioritize"; routes are ignored for them until it is set.
+tr: {0} der unterversorgten ILS haben nicht die Routenpriorität „Bevorzugen“; Routen werden für sie ignoriert, bis das eingestellt ist.
+
+en: Set up {0} {1} route{2}
+tr: {0} {1}-Route(n) einrichten
+
+en: Create {0} routes between {1} and {2}? They appear in the game's route screen with the comment "{3}" and can be removed there or with "Remove routes added by Route Optimizer" below.
+tr: {0} Routen zwischen {1} und {2} anlegen? Sie erscheinen im Routenfenster des Spiels mit dem Kommentar „{3}“ und lassen sich dort oder unten mit „Von Route Optimizer hinzugefügte Routen entfernen“ löschen.
+
+en: Create routes
+tr: Routen anlegen
+
+en: {0} {1} route{2} set up for {3}: {4}. They show in the game's route screen.
+tr: {0} {1}-Route(n) für {3} eingerichtet: {4}. Sie erscheinen im Routenfenster des Spiels.
+
+en: Those {0} routes for {1} already existed.
+tr: Diese {0} Routen für {1} gab es schon.
+
+en:  and {0} more
+tr:  und {0} weitere
+
+en: The starved ILS has Orbital Collector switched off
+tr: Bei der unterversorgten ILS ist der Orbitalsammler ausgeschaltet
+
+en: All {0} starved ILS have Orbital Collector switched off
+tr: Bei allen {0} unterversorgten ILS ist der Orbitalsammler ausgeschaltet
+
+en: {0} of the {1} starved ILS {2} Orbital Collector switched off
+tr: Bei {0} der {1} unterversorgten ILS ist der Orbitalsammler ausgeschaltet
+
+en:  ({0}): {1} fetch {2} from gas giant collectors, only from planet ILS. If that is an accident, switch Orbital Collector on in the station window. If it is deliberate (to use locally made {3} first while another ILS takes collector supply), tick below: marked ILS are left out of shortages and the alarm while their Orbital Collector stays off.
+tr:  ({0}): Sie holen {2} nicht von Gasriesen-Sammlern, nur von Planeten-ILS. Ist das ein Versehen, schalte den Orbitalsammler im Stationsfenster ein. Ist es Absicht (zuerst lokal hergestelltes {3} nutzen, während eine andere ILS die Sammlerversorgung nimmt), kreuze unten an: markierte ILS werden bei Mangel und Alarm nicht gezählt, solange ihr Orbitalsammler aus bleibt.
+
+en: ILS {0}: Orbital Collector off on purpose for {1}
+tr: ILS {0}: Orbitalsammler absichtlich aus für {1}
+
+en: All ILS on {0} with Orbital Collector off: off on purpose for {1}
+tr: Alle ILS auf {0} mit ausgeschaltetem Orbitalsammler: absichtlich aus für {1}
+
+en: Collectors off on purpose ({0} ILS left out)
+tr: Sammler absichtlich aus ({0} ILS ausgenommen)
+
+en: {0}, all ILS, {1} ({2} left out)
+tr: {0}, alle ILS, {1} ({2} ausgenommen)
+
+en: Unmark
+tr: Markierung aufheben
+
+en: {0} ILS #{1}-{2}, {3}
+tr: {0} ILS Nr. {1}-{2}, {3}
+
+en: Planets that get an item from farther away than they need to, short or not. A nearer planet with stock, spare ships (out or charging under half the time) and no route yet must hold for {0} game minutes in a row before it shows. "Add route" adds the nearer supplier. "Replace" also switches off (doesn't delete) this planet's routes for the item to farther suppliers, because the game shares trips between all routed suppliers. Ship and warp estimates use round-trip times measured by distance, at your current vessel speed when the box below is ticked.
+tr: Planeten, die einen Gegenstand von weiter her beziehen als nötig, knapp oder nicht. Ein näherer Planet mit Bestand, freien Frachtern (unterwegs oder ladend weniger als die Hälfte der Zeit) und noch ohne Route muss {0} Spielminuten am Stück so bleiben, bevor er erscheint. „Route hinzufügen“ fügt den näheren Lieferanten hinzu. „Ersetzen“ schaltet außerdem die Routen dieses Planeten für den Gegenstand zu weiter entfernten Lieferanten aus (löscht sie nicht), weil das Spiel Fahrten auf alle verbundenen Lieferanten verteilt. Frachter- und Warp-Schätzungen nutzen nach Entfernung gemessene Rundfahrtzeiten, bei deiner aktuellen Frachtergeschwindigkeit, wenn das Kästchen unten angekreuzt ist.
+
+en: Make suggestions based on my current vessel speed (Logistics Carrier Engine research)
+tr: Vorschläge auf meiner aktuellen Frachtergeschwindigkeit basieren (Forschung Logistikfrachter-Triebwerk)
+
+en: now: vessel {0:#,0} m/s, warp {1:#,0} m/s; 10 LY round trip about {2:0} s
+tr: jetzt: Frachter {0:#,0} m/s, Warp {1:#,0} m/s; 10-LJ-Rundfahrt etwa {2:0} s
+
+en: using level 84: 10 LY round trip about {0:0} s
+tr: Stufe 84: 10-LJ-Rundfahrt etwa {0:0} s
+
+en: Shorter routes ({0})
+tr: Kürzere Routen ({0})
+
+en: None right now.
+tr: Derzeit keine.
+
+en: {0} more being watched (shown once they hold {1} minutes in a row).
+tr: {0} weitere werden beobachtet (erscheinen nach {1} Minuten am Stück).
+
+en: Routes that no longer do anything ({0})
+tr: Routen, die nichts mehr bewirken ({0})
+
+en: None.
+tr: Keine.
+
+en:  (added by Route Optimizer)
+tr:  (von Route Optimizer hinzugefügt)
+
+en: Switch off
+tr: Ausschalten
+
+en: Switched off {0} route (not deleted). Switch it back on below.
+tr: {0}-Route ausgeschaltet (nicht gelöscht). Unten wieder einschalten.
+
+en: Show dismissed suggestions again ({0})
+tr: Verworfene Vorschläge wieder zeigen ({0})
+
+en: Now from 
+tr: Kommt jetzt von 
+
+en:  (average {0:0.0} LY).
+tr:  (Durchschnitt {0:0.0} LJ).
+
+en: , in the same star system
+tr: , im selben Sternsystem
+
+en: Nearer: {0}, {1:0.0} LY ({2}, {3:0}% full; your vessels fetch it){4}.
+tr: Näher: {0}, {1:0.0} LJ ({2}, {3:0}% voll; deine Frachter holen es){4}.
+
+en: Nearer: {0}, {1:0.0} LY ({2}, {3:0}% full, ships out or charging {4:0}% of the time){5}.
+tr: Näher: {0}, {1:0.0} LJ ({2}, {3:0}% voll, Frachter unterwegs oder ladend {4:0}% der Zeit){5}.
+
+en: If all of it came from there: round trips about {0:0}% shorter, about {1:0.0} of the {2:0.0} ships on the way freed{3}.
+tr: Käme alles von dort: Rundfahrten etwa {0:0}% kürzer, etwa {1:0.0} der {2:0.0} Frachter unterwegs frei{3}.
+
+en: , about {0:0} fewer warp trips an hour
+tr: , etwa {0:0} Warpfahrten weniger pro Stunde
+
+en: Add route
+tr: Route hinzufügen
+
+en: {0} route {1} <-> {2} set up{3}. Give it about 10 minutes to take over.
+tr: {0}-Route {1} <-> {2} eingerichtet{3}. Gib ihr etwa 10 Minuten, um zu übernehmen.
+
+en: Replace ({0} farther route{1})
+tr: Ersetzen ({0} entferntere Route(n))
+
+en: Add a {0} route {1} <-> {2} and switch off (not delete) {3}'s {4} routes to {5}? Those suppliers can still ship when nothing nearer can. Switch them back on with the button at the bottom.
+tr: Eine {0}-Route {1} <-> {2} hinzufügen und die {4}-Routen von {3} zu {5} ausschalten (nicht löschen)? Diese Lieferanten können weiter liefern, wenn nichts Näheres kann. Mit der Schaltfläche unten wieder einschalten.
+
+en: Replace
+tr: Ersetzen
+
+en: {0} route {1} <-> {2} set up and {3} farther route{4} switched off.
+tr: {0}-Route {1} <-> {2} eingerichtet und {3} entferntere Route(n) ausgeschaltet.
+
+en: Dismiss
+tr: Verwerfen
+
+en: Won't suggest {0} for {1}'s {2} again (saved with the game).
+tr: {0} wird für {2} von {1} nicht mehr vorgeschlagen (mit dem Spielstand gespeichert).
+
+en: Items shipped by ILS
+tr: Per ILS verschiffte Gegenstände
+
+en:  (no more ILS)
+tr:  (keine weiteren ILS)
+
+en: \n  {0} planets
+tr: \n  {0} Planeten
+
+en:  · +{0} ILS would help
+tr:  · +{0} ILS würden helfen
+
+en: Show "no more ILS" items ({0})
+tr: Gegenstände „keine weiteren ILS“ zeigen ({0})
+
+en: No item is shipped by ILS yet.
+tr: Noch kein Gegenstand wird per ILS verschifft.
+
+en: {0}: supplier planets
+tr: {0}: Lieferplaneten
+
+en: Don't suggest more ILS for {0} (any planet)
+tr: Keine weiteren ILS für {0} vorschlagen (alle Planeten)
+
+en: Per minute, over the last game minute. "Can export" is the game's max production at your current research (the Production stats figure, so it rises with Vein Utilization) minus what the planet uses itself. "ILS can carry" is an estimate of the most its supply ILS can move: its vessels not busy with other items, full loads, at your current vessel speed and its average shipping distance, plus what other planets' vessels fetch from it now. When it can export more than its ILS can carry and its ILS are already 75%+ used, +ILS is how many more would carry it all; below 75%, demand is the limit, not its ILS. "Ships out" is how often all its vessels are away; "Charging" how often idle vessels lack the energy for a ~10 LY warp trip.
+tr: Pro Minute, über die letzte Spielminute. „Exportierbar“ ist die maximale Produktion des Spiels bei deinem aktuellen Forschungsstand (der Wert aus der Produktionsstatistik, steigt also mit der Ader-Nutzung) minus dem Eigenverbrauch des Planeten. „ILS-Kapazität“ schätzt, wie viel seine Liefer-ILS höchstens bewegen können: seine nicht mit anderen Gegenständen beschäftigten Frachter, volle Ladungen, bei deiner aktuellen Frachtergeschwindigkeit und seiner mittleren Versanddistanz, plus was die Frachter anderer Planeten jetzt bei ihm abholen. Kann er mehr exportieren, als seine ILS tragen, und sind seine ILS schon 75 %+ genutzt, zeigt +ILS, wie viele mehr alles tragen würden; unter 75 % ist der Bedarf die Grenze, nicht seine ILS. „Frachter unterwegs“: wie oft alle seine Frachter weg sind; „Laden“: wie oft freien Frachtern die Energie für eine ~10-LJ-Warpfahrt fehlt.
+
+en:  OC
+tr:  OS
+
+en: counting
+tr: zählt
+
+en: No room for more ILS on this planet (stop suggesting them, for every item)
+tr: Kein Platz für weitere ILS auf diesem Planeten (keine mehr vorschlagen, für alle Gegenstände)
+
+en: {0} planet(s) are near their ILS limit for {1}: {2} more supply ILS would let them ship all they can make.
+tr: {0} Planet(en) nahe am ILS-Limit für {1}: {2} weitere Liefer-ILS würden alles verschiffen, was sie herstellen können.
+
+en: No {0} supplier is near its ILS limit: more ILS won't help now.
+tr: Kein {0}-Lieferant ist nahe am ILS-Limit: mehr ILS helfen jetzt nicht.
+
+en: Remove routes added by Route Optimizer ({0})
+tr: Von Route Optimizer hinzugefügte Routen entfernen ({0})
+
+en: Remove the {0} route{1} Route Optimizer created? Routes you made yourself are not touched.
+tr: Die {0} von Route Optimizer angelegte(n) Route(n) entfernen? Deine eigenen Routen bleiben unberührt.
+
+en: Remove routes
+tr: Routen entfernen
+
+en: Removed {0} route(s) Route Optimizer had added. The list updates within a game minute.
+tr: {0} von Route Optimizer hinzugefügte Route(n) entfernt. Die Liste aktualisiert sich innerhalb einer Spielminute.
+
+en: Undo local receive changes ({0})
+tr: Lokale Empfangsänderungen rückgängig machen ({0})
+
+en: Set the {0} ILS slot{1} Route Optimizer changed back to their previous local setting?
+tr: Die {0} von Route Optimizer geänderten ILS-Slot(s) auf ihre vorherige lokale Einstellung zurücksetzen?
+
+en: Undo
+tr: Rückgängig
+
+en: {0} ILS set back to their previous local setting.
+tr: {0} ILS auf ihre vorherige lokale Einstellung zurückgesetzt.
+
+en: Switch routes back on ({0})
+tr: Routen wieder einschalten ({0})
+
+en: Switch back on the {0} route{1} Route Optimizer switched off?
+tr: Die {0} von Route Optimizer ausgeschaltete(n) Route(n) wieder einschalten?
+
+en: Switch on
+tr: Einschalten
+
+en: {0} route(s) switched back on.
+tr: {0} Route(n) wieder eingeschaltet.
+
+en: Close
+tr: Schließen
+
+en: Cancel
+tr: Abbrechen
+
