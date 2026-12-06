@@ -20,6 +20,10 @@
   <Import Project="Directory.Build.user.props" Condition="Exists('Directory.Build.user.props')" />
 
   <ItemGroup>
+    <EmbeddedResource Include="lang\*.txt" LogicalName="RouteOptimizer.lang.%(Filename).txt" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Remove="tests/**" />
     <None Remove="tests/**" />
   </ItemGroup>

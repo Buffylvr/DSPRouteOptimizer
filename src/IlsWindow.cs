@@ -209,10 +209,13 @@ namespace RouteOptimizer
             GUIStyle button = GUI.skin.button;
             string snooze = IlsAlarm.State == AlarmState.Snoozed ? L.T("Unsnooze", "取消暂停") : L.T($"Snooze {IlsAlarm.SnoozeMinutes:0.#} min", $"暂停 {IlsAlarm.SnoozeMinutes:0.#} 分钟");
             string openAdvisor = L.T("Open Route Optimizer", "打开航线优化器");
-            float buttonsW = ButtonW(openAdvisor) + ButtonW(snooze) + 20;
             GUIStyle line = IlsAlarm.State == AlarmState.Snoozed ? GameSkin.BannerSnoozed : GameSkin.BannerLine;
-            float textH = line.CalcHeight(new GUIContent(text), w - 16 - buttonsW);
-            float h = Mathf.Max(textH, button.CalcHeight(new GUIContent("x"), 80)) + 16;
+            // the text gets what the buttons and every element's margins leave: measured with exactly the width it is
+            // drawn at, so a second (or third) line always fits in the box
+            float buttonsW = ButtonW(openAdvisor) + ButtonW(snooze) + 2 * button.margin.horizontal;
+            float textW = Mathf.Max(120, w - 16 - buttonsW - line.margin.horizontal - 4);
+            float textH = WrappedHeight(line, text, textW) + line.margin.vertical + 2;
+            float h = Mathf.Max(textH, button.CalcHeight(new GUIContent("x"), 80) + button.margin.vertical) + 16;
             bool placedByUser = !float.IsNaN(NoticeFx) && !float.IsNaN(NoticeFy);
             float nx = placedByUser ? NoticeFx * sw - w / 2 : (sw - w) / 2;
             float ny = placedByUser ? NoticeFy * sh : top;
@@ -222,7 +225,8 @@ namespace RouteOptimizer
             GameSkin.DrawBannerPanel(noticeRect, IlsAlarm.State == AlarmState.Alarming);
             GUILayout.BeginArea(new Rect(noticeRect.x + 8, noticeRect.y + 8, w - 16, h));
             GUILayout.BeginHorizontal();
-            GUILayout.Label(text, line, GUILayout.Width(w - 16 - buttonsW));
+            GUILayout.Label(text, line, GUILayout.Width(textW));
+            GUILayout.FlexibleSpace();
             if (GUILayout.Button(openAdvisor, GUILayout.Width(ButtonW(openAdvisor))))
             {
                 if (!open) Toggle();
@@ -235,6 +239,48 @@ namespace RouteOptimizer
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
             DragNotice(sw, sh);
+        }
+
+        private static readonly System.Collections.Generic.Dictionary<GUIStyle, GUIStyle> singleLine =
+            new System.Collections.Generic.Dictionary<GUIStyle, GUIStyle>();
+
+        /// <summary>
+        /// (Same as Dashboard Alarms' AlarmWindow.WrappedHeight.) Height a word-wrapped label needs at this width. GUIStyle.CalcHeight under-measures wrapped text
+        /// with the game's font, so the lines are counted here by wrapping word by word with single-line
+        /// measurements (which are accurate), with a little slack per line.
+        /// </summary>
+        private static float WrappedHeight(GUIStyle style, string text, float width)
+        {
+            if (!singleLine.TryGetValue(style, out GUIStyle one))
+            {
+                one = new GUIStyle(style) { wordWrap = false };
+                singleLine[style] = one;
+            }
+            float pad = style.padding.horizontal;
+            float avail = Mathf.Max(20f, width - pad);
+            float lineH = one.CalcSize(new GUIContent("Ag")).y - style.padding.vertical;
+            float spaceW = one.CalcSize(new GUIContent("a a")).x - one.CalcSize(new GUIContent("aa")).x;
+            int lines = 1;
+            float x = 0;
+            foreach (string word in (text ?? "").Split(' '))
+            {
+                if (word.Length == 0)
+                {
+                    continue;
+                }
+                float w = one.CalcSize(new GUIContent(word)).x - pad;
+                if (x > 0 && x + spaceW + w > avail)
+                {
+                    lines++;
+                    x = w;
+                }
+                else
+                {
+                    x += (x > 0 ? spaceW : 0) + w;
+                }
+            }
+            float counted = lines * lineH * 1.15f + style.padding.vertical + 2;
+            return Mathf.Max(style.CalcHeight(new GUIContent(text), width), counted);
         }
 
         /// <summary>
@@ -374,6 +420,7 @@ namespace RouteOptimizer
 
             GUILayout.Space(6);
             DrawFooter();
+            L.DrawNote();
             GUI.DragWindow();
         }
 
@@ -611,7 +658,7 @@ namespace RouteOptimizer
                 if (ConfirmButton(btn, $"local:{p.PlanetId}:{p.ItemId}",
                         L.T($"Set the {item.Name} slot of {l.NotLocalDemand.Count} starved ILS on {planet} to local Demand? Their remote Demand, item and limit stay the same. "
                         + $"Only these starved ILS change, not the supply ILS. They will share the planet's local {item.Name} with the stations already taking it, "
-                        + "so less may be left to export. You can undo this below.",
+                        + $"so less may be left to export. You can undo this below.",
                         $"将 {planet} 上 {l.NotLocalDemand.Count} 个断供站的 {item.Name} 栏位设为本地需求？其星际需求、物品和上限保持不变。只修改这些断供站，不修改供应站。"
                         + $"它们将与已在接收的站共享本星球的 {item.Name}，可供出口的量可能减少。可在下方撤销。"),
                         L.T("Set to local receive", "设为本地接收"),
@@ -636,7 +683,7 @@ namespace RouteOptimizer
                 LocalAdvice l = p.Local;
                 GUILayout.Label(L.T($"{l.AlreadyLocal} of the starved ILS already receive {item.Name} locally from {l.Suppliers} local supplier{(l.Suppliers == 1 ? "" : "s")} "
                     + $"({l.Miners} advanced miner{(l.Miners == 1 ? "" : "s")}, {l.Stock:N0} in stock), and still run dry: local supply isn't keeping up for them. "
-                    + "Routes to nearby planets add to it.",
+                    + $"Routes to nearby planets add to it.",
                     $"断供的站中有 {l.AlreadyLocal} 个已从 {l.Suppliers} 个本地供应者（{l.Miners} 台大型采矿机，库存 {l.Stock:N0}）本地接收 {item.Name}，但仍断供：本地供应跟不上。到附近星球的航线可以补充。"), small);
             }
 
@@ -682,7 +729,7 @@ namespace RouteOptimizer
                 string names = string.Join(L.T(", ", "，"), chosen.Select(IlsCensus.PlanetName));
                 ConfirmButton(L.T($"Set up {chosen.Count} {item.Name} route{(chosen.Count == 1 ? "" : "s")}", $"设置 {chosen.Count} 条 {item.Name} 航线"), $"routes:{p.PlanetId}:{p.ItemId}",
                     L.T($"Create {item.Name} routes between {planet} and {names}? They appear in the game's route screen with the comment \"{IlsActions.RouteComment}\" "
-                    + "and can be removed there or with \"Remove routes added by Route Optimizer\" below.",
+                    + $"and can be removed there or with \"Remove routes added by Route Optimizer\" below.",
                     $"在 {planet} 与 {names} 之间创建 {item.Name} 航线？它们会出现在游戏的航线界面中，备注为“{IlsActions.RouteComment}”，可在那里删除，或用下方的“移除 Route Optimizer 添加的航线”删除。"),
                     L.T("Create routes", "创建航线"),
                     () =>
@@ -732,7 +779,7 @@ namespace RouteOptimizer
                 : L.T($"{n} of the {p.StarvedSlots} starved ILS {(n == 1 ? "has" : "have")} Orbital Collector switched off", $"{p.StarvedSlots} 个断供的站中有 {n} 个关闭了轨道采集器");
             GUILayout.Label(which + L.T($" ({StationList(p.CollectorsOff)}): {(n == 1 ? "it doesn't" : "they don't")} fetch {item.Name} from gas giant collectors, only from planet ILS. "
                 + $"If that is an accident, switch Orbital Collector on in the station window. If it is deliberate (to use locally made {item.Name} first while another ILS takes collector supply), "
-                + "tick below: marked ILS are left out of shortages and the alarm while their Orbital Collector stays off.",
+                + $"tick below: marked ILS are left out of shortages and the alarm while their Orbital Collector stays off.",
                 $"（{StationList(p.CollectorsOff)}）：只从星球物流站获取 {item.Name}，不从气态巨星采集器获取。如果是误操作，请在站点窗口中打开轨道采集器。"
                 + $"如果是有意为之（优先使用本地生产的 {item.Name}，由另一个站从采集器取货），请在下方勾选：已标记的站在轨道采集器保持关闭期间不计入短缺和警报。"), wrap);
             foreach (StationSlot s in p.CollectorsOff.Take(MaxListedStations).ToList())
@@ -805,9 +852,9 @@ namespace RouteOptimizer
         {
             GUILayout.Label(L.T(
                 $"Planets that get an item from farther away than they need to, short or not. A nearer planet with stock, spare ships (out or charging under half the time) and no route yet must hold for {IlsCensus.RouteReviewHoldWindows} game minutes in a row before it shows. "
-                + "\"Add route\" adds the nearer supplier. \"Replace\" also switches off (doesn't delete) this planet's routes for the item to farther suppliers, because the game shares trips between all routed suppliers. Ship and warp estimates use round-trip times measured by distance, at your current vessel speed when the box below is ticked.",
+                + $"\"Add route\" adds the nearer supplier. \"Replace\" also switches off (doesn't delete) this planet's routes for the item to farther suppliers, because the game shares trips between all routed suppliers. Ship and warp estimates use round-trip times measured by distance, at your current vessel speed when the box below is ticked.",
                 $"列出从比必要更远的地方获取物品的星球（无论是否短缺）。更近的星球需有库存、有空闲运输船（外出或充电不到一半时间）且尚无航线，并连续保持 {IlsCensus.RouteReviewHoldWindows} 个游戏分钟才会显示。"
-                + "“添加航线”添加更近的供应方。“替换”还会关闭（不删除）该星球此物品到更远供应方的航线，因为游戏会在所有有航线的供应方之间轮流派船。运输船与曲速估算基于按距离实测的往返时间；勾选下方选项时按你当前的运输船速度计算。"), small);
+                + $"“添加航线”添加更近的供应方。“替换”还会关闭（不删除）该星球此物品到更远供应方的航线，因为游戏会在所有有航线的供应方之间轮流派船。运输船与曲速估算基于按距离实测的往返时间；勾选下方选项时按你当前的运输船速度计算。"), small);
             GUILayout.BeginHorizontal();
             bool cur = GameSkin.Toggle(IlsCensus.UseCurrentVesselSpeed, L.T("Make suggestions based on my current vessel speed (Logistics Carrier Engine research)", "根据我当前的运输船速度给出建议（运输船引擎研究）"), GUILayout.ExpandWidth(false));
             if (cur != IlsCensus.UseCurrentVesselSpeed)

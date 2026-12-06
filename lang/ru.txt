@@ -1,0 +1,530 @@
+# Route Optimizer - русский. Переведено языковой моделью ИИ, насколько возможно. Исправления приветствуются.
+
+en: Route Optimizer: {0} route{1} switched off (not deleted)
+tr: Route Optimizer: выключено маршрутов: {0} (не удалены)
+
+en: Route Optimizer: {0} route{1} switched back on
+tr: Route Optimizer: снова включено маршрутов: {0}
+
+en: Route Optimizer: the change failed, see the BepInEx log
+tr: Route Optimizer: изменение не удалось, см. журнал BepInEx
+
+en: Route Optimizer: {0} {1} route{2} set up for {3}
+tr: Route Optimizer: для {3} создано маршрутов {1}: {0}
+
+en: Route Optimizer: removed {0} route{1} it had added
+tr: Route Optimizer: удалено добавленных им маршрутов: {0}
+
+en: Route Optimizer: {0} ILS set to receive locally
+tr: Route Optimizer: ILS переведено на локальный приём: {0}
+
+en: Route Optimizer: {0} ILS set back to their previous local setting
+tr: Route Optimizer: ILS возвращено к прежней локальной настройке: {0}
+
+en: Marked: no room for more ILS on this planet. Its ILS can carry about {0}/min of the {1}/min it could export.
+tr: Отмечено: на этой планете нет места для новых ILS. Её ILS могут перевезти около {0}/мин из {1}/мин возможного экспорта.
+
+en: Marked: no more ILS wanted for this item. Its ILS can carry about {0}/min of the {1}/min it could export.
+tr: Отмечено: больше ILS для этого предмета не нужно. Её ILS могут перевезти около {0}/мин из {1}/мин возможного экспорта.
+
+en: Orbital collectors: no vessels of their own, the planets that ask for it fetch it with their vessels. More ILS here won't help; more collectors make more.
+tr: Орбитальные коллекторы: своих кораблей нет, запрашивающие планеты забирают груз своими кораблями. Больше ILS здесь не поможет; больше коллекторов — больше добычи.
+
+en:  Idle vessels wait to charge {0:0}% of the time: check the planet's power and these ILS' max charging power.
+tr:  Свободные корабли ждут зарядки {0:0}% времени: проверьте энергию планеты и макс. мощность зарядки этих ILS.
+
+en: measuring (needs a game minute of shipping)
+tr: идёт измерение (нужна игровая минута перевозок)
+
+en: Throughput maximized. More ILS won't help.
+tr: Пропускная способность на максимуме. Больше ILS не поможет.
+
+en: It can make more than its ILS can carry: more ILS would help.
+tr: Она может производить больше, чем перевозят её ILS: больше ILS помогло бы.
+
+en:  (capped at {0})
+tr:  (ограничено {0})
+
+en: Near its ILS limit ({0:0}% used). +{1} ILS{2} would let it ship all {3}/min.
+tr: Близко к пределу ILS (использовано {0:0}%). Ещё {1} ILS позволят отправлять все {3}/мин.
+
+en: OK now ({0:0}% of what its ILS can carry). It can make more than its ILS can carry: if demand grows past that, about {1} more ILS{2} would let it ship all {3}/min.
+tr: Сейчас в порядке ({0:0}% от возможностей её ILS). Она может производить больше, чем перевозят её ILS: если спрос вырастет, ещё около {1} ILS позволят отправлять все {3}/мин.
+
+en: Near its ILS limit ({0:0}% used), but nothing is short and all suppliers together ship only {1:0}% of what their ILS can carry: more ILS here won't help now.
+tr: Близко к пределу ILS (использовано {0:0}%), но ничего не хватает, и все поставщики вместе отправляют лишь {1:0}% от возможностей своих ILS: больше ILS здесь сейчас не поможет.
+
+en: {0} ILS
+tr: ILS: {0}
+
+en: {0} orbital collector{1}
+tr: Орбитальных коллекторов: {0}
+
+en: 0 ILS
+tr: 0 ILS
+
+en: make more
+tr: производить больше
+
+en: raise the slot limit
+tr: поднять лимит ячейки
+
+en: trips too long
+tr: слишком долгие рейсы
+
+en: nothing dispatched
+tr: ничего не отправлено
+
+en: no idle ships
+tr: нет свободных кораблей
+
+en: orbital collectors off
+tr: орбитальные коллекторы выключены
+
+en: deliveries slow
+tr: медленные доставки
+
+en: No supply station has stock to ship: produce more.
+tr: Ни у одной станции снабжения нет запаса для отправки: производите больше.
+
+en: The slot limit is full counting what is on the way, so the station can't order more. Raise the limit.
+tr: Лимит ячейки заполнен с учётом груза в пути, поэтому станция не может заказать больше. Поднимите лимит.
+
+en: The slot is at its maximum with all of it on the way: more is used during a round trip than a full slot holds. Get it from closer: routes to nearer supply, or local supply on the planet.
+tr: Ячейка на максимуме и всё в пути: за рейс туда и обратно расходуется больше, чем вмещает полная ячейка. Берите ближе: маршруты к ближайшему поставщику или местное снабжение на планете.
+
+en: Nothing is on the way although suppliers have stock: check range, warpers, energy and route priority.
+tr: Ничего не в пути, хотя у поставщиков есть запас: проверьте дальность, варперы, энергию и приоритет маршрутов.
+
+en: Shipments are coming but the station has no idle ship to fetch more.
+tr: Доставки идут, но у станции нет свободного корабля, чтобы забрать ещё.
+
+en: Nothing is on the way, and the ILS has Orbital Collector switched off, so it can't fetch from the gas giant collectors that have stock. If that is deliberate (to use locally made supply first), mark it below.
+tr: Ничего не в пути, а у ILS выключен орбитальный коллектор, поэтому она не может брать у коллекторов газовых гигантов, где есть запас. Если это намеренно (сначала использовать местное производство), отметьте ниже.
+
+en: Shipments are coming and more could be ordered, but they arrive too slowly: supply stations may be busy or far away.
+tr: Доставки идут и можно заказать ещё, но они приходят слишком медленно: станции снабжения, возможно, заняты или далеко.
+
+en: neither planet supplies it any more
+tr: ни одна из планет его больше не поставляет
+
+en: neither planet asks for it any more
+tr: ни одна из планет его больше не запрашивает
+
+en: its supply stayed empty all window (mined out?)
+tr: его поставка была пуста всё окно (выработано?)
+
+en: Route Optimizer
+tr: Route Optimizer
+
+en: (snoozed, {0} min left)  ILS shortage: {1}
+tr: (отложено, осталось {0} мин)  Нехватка в ILS: {1}
+
+en: ILS shortage: {0}
+tr: Нехватка в ILS: {0}
+
+en: Unsnooze
+tr: Возобновить
+
+en: Snooze {0:0.#} min
+tr: Отложить на {0:0.#} мин
+
+en: Open Route Optimizer
+tr: Открыть Route Optimizer
+
+en: {0} dry {1:0}% of the time ({2} ILS, {3})
+tr: {0} пусто {1:0}% времени ({2} ILS, {3})
+
+en: , worst {0} {1:0}%
+tr: , хуже всего {0} {1:0}%
+
+en: {0} more
+tr: ещё {0}
+
+en: Shortages
+tr: Нехватка
+
+en: Supply planets
+tr: Планеты-поставщики
+
+en: Some supply planets would ship more with more ILS
+tr: Некоторые планеты-поставщики отправляли бы больше с большим числом ILS
+
+en: Route review ({0})
+tr: Проверка маршрутов ({0})
+
+en: Route review
+tr: Проверка маршрутов
+
+en: Dashboard alarms ({0})
+tr: Тревоги панели ({0})
+
+en: Alarms from the Dashboard Alarms mod, set up from Dashboard charts (chart menu > "Add alarm..."). Tick to turn one on or off; Edit opens its settings. The same list is on Ctrl+Shift+A.
+tr: Тревоги мода Dashboard Alarms, настраиваются на графиках панели (меню графика > «Добавить тревогу...»). Флажок включает или выключает тревогу; «Изменить» открывает её настройки. Тот же список — по Ctrl+Shift+A.
+
+en: Measuring... the first results come after one game minute of running (not paused).
+tr: Измерение... первые результаты появятся после игровой минуты работы (не на паузе).
+
+en: Alarm when an item's ILS are dry more than
+tr: Тревога, когда ILS предмета пусты дольше
+
+en: % of the time, or one planet's more than
+tr: % времени, или ILS одной планеты дольше
+
+en: %
+tr: %
+
+en: Sound
+tr: Звук
+
+en: Alarm snoozed, {0} min left
+tr: Тревога отложена, осталось {0} мин
+
+en: updated {0:0} s ago
+tr: обновлено {0:0} с назад
+
+en: Short items (last game minute)
+tr: Дефицитные предметы (последняя игровая минута)
+
+en: No item's ILS were dry 1% of the time, and no single ILS 10%. Nothing is short.
+tr: Ни у одного предмета ILS не были пусты 1% времени, и ни одна ILS — 10%. Ничего не хватает.
+
+en: Only ignored items are short.
+tr: Не хватает только игнорируемых предметов.
+
+en: {0} new ILS slot(s) still filling up, counted after {1:0.#} game minutes.
+tr: Новых ячеек ILS ещё заполняется: {0}; они учитываются через {1:0.#} игровых минут.
+
+en: {0}{5}\n  dry {1:0.#}% · {2}/{3} ILS\n  {4}
+tr: {0}{5}\n  пусто {1:0.#}% · {2}/{3} ILS\n  {4}
+
+en:  (ignored)
+tr:  (игнорируется)
+
+en: Show ignored items ({0})
+tr: Показать игнорируемые предметы ({0})
+
+en: Select an item on the left.
+tr: Выберите предмет слева.
+
+en: Dry {0:0.#}% of the time; {1} of {2} demand ILS dry 10%+. Produced {3}/min, used {4}/min. Supply ILS {5:0}% full ({6}/{7} can ship now).
+tr: Пусто {0:0.#}% времени; {1} из {2} ILS спроса пусты 10%+. Произведено {3}/мин, израсходовано {4}/мин. ILS снабжения заполнены на {5:0}% ({6}/{7} могут отправлять сейчас).
+
+en: Mostly: 
+tr: В основном: 
+
+en: Fix applied: no alarm for this item for {0} more game minute(s) while its ILS catch up. If it is still short after that, it alarms again at once.
+tr: Исправление применено: ещё {0} игровых минут(ы) без тревоги по этому предмету, пока его ILS наверстывают. Если нехватка останется, тревога сработает сразу.
+
+en: Don't alarm for this item
+tr: Не поднимать тревогу по этому предмету
+
+en: Supply side
+tr: Сторона снабжения
+
+en: Short of shipping capacity (ships all out half the time or more while stock stays 80%+ full): 
+tr: Не хватает провозной способности (все корабли в рейсе половину времени или больше, пока запас заполнен на 80%+): 
+
+en: , 
+tr: , 
+
+en: {0} ({1}, {2:0}% full, ships all out {3:0}%)
+tr: {0} ({1}, заполнено {2:0}%, все корабли в рейсе {3:0}%)
+
+en: . More {0} supply ILS there would ship more. {1}/{2} supplier planets still have idle ships.
+tr: . Больше ILS снабжения {0} там отправляли бы больше. У {1}/{2} планет-поставщиков ещё есть свободные корабли.
+
+en: Some suppliers are short of shipping capacity, but {0} is marked "Don't suggest more ILS" in Supply planets.
+tr: Некоторым поставщикам не хватает провозной способности, но {0} отмечен «Не предлагать больше ILS» в разделе «Планеты-поставщики».
+
+en: Short of shipping capacity at 
+tr: Не хватает провозной способности у 
+
+en: , but marked as having no room for more ILS: a nearer supplier, or more supply elsewhere, would help.
+tr: , но отмечено, что места для новых ILS нет: поможет более близкий поставщик или больше снабжения в другом месте.
+
+en: No supplier planet is short of ships ({0}/{1} have idle ships most of the time): the number of supply ILS is not the limit.
+tr: Ни одной планете-поставщику не хватает кораблей ({0}/{1} почти всегда имеют свободные корабли): число ILS снабжения — не ограничение.
+
+en: Show {0} supply planets
+tr: Показать планеты-поставщики: {0}
+
+en: Most starved {0} ILS already have their full limit on the way, so getting it from closer (routes, local supply) helps more than extra supply ILS.
+tr: У большинства ILS с нехваткой {0} уже весь лимит в пути, поэтому брать ближе (маршруты, местное снабжение) полезнее, чем добавлять ILS снабжения.
+
+en: Starved planets ({0})
+tr: Планеты с нехваткой ({0})
+
+en: No single ILS was dry 10% of the time or more.
+tr: Ни одна ILS не была пуста 10% времени или больше.
+
+en: {0}: {1} ILS dry {2:0}% of the time ({3})
+tr: {0}: {1} ILS пусты {2:0}% времени ({3})
+
+en: Now comes from {0} (average {1:0.0} LY).
+tr: Сейчас поступает с {0} (в среднем {1:0.0} св. лет).
+
+en: {0} {1:0.0} LY {2:0}%
+tr: {0} {1:0.0} св. лет {2:0}%
+
+en: No shipments on the way were seen.
+tr: Грузов в пути не замечено.
+
+en: Starved ILS (number as in the station window): 
+tr: ILS с нехваткой (номера как в окне станции): 
+
+en: This planet has its own {0}: {1} local supplier{2} ({3} advanced miner{4}), {5:N0} in stock. {6} of the starved ILS don't receive it locally.
+tr: У этой планеты есть свой {0}: местных поставщиков {1} (продвинутых добытчиков {3}), запас {5:N0}. {6} из ILS с нехваткой не получают его локально.
+
+en: {0} of them have no drones; they need drones to fetch locally.
+tr: У {0} из них нет дронов; чтобы брать локально, нужны дроны.
+
+en: Set these {0} ILS to local receive
+tr: Перевести эти {0} ILS на локальный приём
+
+en: Set the {0} slot of {1} starved ILS on {2} to local Demand? Their remote Demand, item and limit stay the same. Only these starved ILS change, not the supply ILS. They will share the planet's local {3} with the stations already taking it, so less may be left to export. You can undo this below.
+tr: Перевести ячейку {0} у {1} ILS с нехваткой на {2} в локальный спрос? Межзвёздный спрос, предмет и лимит не меняются. Меняются только эти ILS, а не ILS снабжения. Они будут делить местный {3} планеты со станциями, которые уже его берут, поэтому на экспорт может остаться меньше. Можно отменить ниже.
+
+en: Set to local receive
+tr: Перевести на локальный приём
+
+en: {0} ILS on {1} set to receive {2} locally.
+tr: ILS на {1} переведено на локальный приём {2}: {0}.
+
+en: {0} of the starved ILS already receive {1} locally from {2} local supplier{3} ({4} advanced miner{5}, {6:N0} in stock), and still run dry: local supply isn't keeping up for them. Routes to nearby planets add to it.
+tr: {0} из ILS с нехваткой уже получают {1} локально от местных поставщиков ({2}; продвинутых добытчиков {4}, запас {6:N0}), но всё равно пустеют: местное снабжение не справляется. Маршруты к ближайшим планетам дополнят его.
+
+en: No other planet has {0} in stock to route from.
+tr: Ни у одной другой планеты нет запаса {0} для маршрута.
+
+en: Nearest {0} supply, closest first (tick the ones to route):
+tr: Ближайшие поставщики {0}, от ближнего (отметьте, к кому проложить маршрут):
+
+en: {0} {1:0.0} LY ({2}, {3:0}% full){4}{5}
+tr: {0} {1:0.0} св. лет ({2}, заполнено {3:0}%){4}{5}
+
+en:  - route already set
+tr:  - маршрут уже есть
+
+en:  - not closer than now
+tr:  - не ближе, чем сейчас
+
+en: {0} of the starved ILS are not on route priority "Prioritize"; routes are ignored for them until it is set.
+tr: {0} из ILS с нехваткой не имеют приоритета маршрута «Приоритет»; маршруты для них игнорируются, пока он не установлен.
+
+en: Set up {0} {1} route{2}
+tr: Создать маршруты {1}: {0}
+
+en: Create {0} routes between {1} and {2}? They appear in the game's route screen with the comment "{3}" and can be removed there or with "Remove routes added by Route Optimizer" below.
+tr: Создать маршруты {0} между {1} и {2}? Они появятся на экране маршрутов игры с комментарием «{3}», удалить их можно там или кнопкой «Удалить маршруты, добавленные Route Optimizer» ниже.
+
+en: Create routes
+tr: Создать маршруты
+
+en: {0} {1} route{2} set up for {3}: {4}. They show in the game's route screen.
+tr: Для {3} создано маршрутов {1}: {0} — {4}. Они видны на экране маршрутов игры.
+
+en: Those {0} routes for {1} already existed.
+tr: Эти маршруты {0} для {1} уже существовали.
+
+en:  and {0} more
+tr:  и ещё {0}
+
+en: The starved ILS has Orbital Collector switched off
+tr: У ILS с нехваткой выключен орбитальный коллектор
+
+en: All {0} starved ILS have Orbital Collector switched off
+tr: У всех {0} ILS с нехваткой выключен орбитальный коллектор
+
+en: {0} of the {1} starved ILS {2} Orbital Collector switched off
+tr: У {0} из {1} ILS с нехваткой выключен орбитальный коллектор
+
+en:  ({0}): {1} fetch {2} from gas giant collectors, only from planet ILS. If that is an accident, switch Orbital Collector on in the station window. If it is deliberate (to use locally made {3} first while another ILS takes collector supply), tick below: marked ILS are left out of shortages and the alarm while their Orbital Collector stays off.
+tr:  ({0}): они не берут {2} у коллекторов газовых гигантов, только у ILS планет. Если это случайность, включите орбитальный коллектор в окне станции. Если намеренно (сначала использовать местный {3}, пока другая ILS берёт поставки коллекторов), отметьте ниже: отмеченные ILS не учитываются в нехватке и тревоге, пока их орбитальный коллектор выключен.
+
+en: ILS {0}: Orbital Collector off on purpose for {1}
+tr: ILS {0}: орбитальный коллектор намеренно выключен для {1}
+
+en: All ILS on {0} with Orbital Collector off: off on purpose for {1}
+tr: Все ILS на {0} с выключенным орбитальным коллектором: намеренно выключен для {1}
+
+en: Collectors off on purpose ({0} ILS left out)
+tr: Коллекторы намеренно выключены (исключено ILS: {0})
+
+en: {0}, all ILS, {1} ({2} left out)
+tr: {0}, все ILS, {1} (исключено {2})
+
+en: Unmark
+tr: Снять отметку
+
+en: {0} ILS #{1}-{2}, {3}
+tr: {0} ILS №{1}-{2}, {3}
+
+en: Planets that get an item from farther away than they need to, short or not. A nearer planet with stock, spare ships (out or charging under half the time) and no route yet must hold for {0} game minutes in a row before it shows. "Add route" adds the nearer supplier. "Replace" also switches off (doesn't delete) this planet's routes for the item to farther suppliers, because the game shares trips between all routed suppliers. Ship and warp estimates use round-trip times measured by distance, at your current vessel speed when the box below is ticked.
+tr: Планеты, которые получают предмет издалека, хотя можно ближе, с нехваткой или без. Более близкая планета с запасом, свободными кораблями (в рейсе или на зарядке меньше половины времени) и ещё без маршрута должна держаться так {0} игровых минут подряд, прежде чем появится. «Добавить маршрут» добавляет ближайшего поставщика. «Заменить» также выключает (не удаляет) маршруты этой планеты по предмету к более дальним поставщикам, потому что игра делит рейсы между всеми поставщиками с маршрутами. Оценки кораблей и варпа используют измеренное по расстоянию время рейса туда и обратно, при вашей текущей скорости кораблей, если флажок ниже отмечен.
+
+en: Make suggestions based on my current vessel speed (Logistics Carrier Engine research)
+tr: Предлагать на основе моей текущей скорости кораблей (исследование «Двигатель логистического корабля»)
+
+en: now: vessel {0:#,0} m/s, warp {1:#,0} m/s; 10 LY round trip about {2:0} s
+tr: сейчас: корабль {0:#,0} м/с, варп {1:#,0} м/с; рейс туда-обратно на 10 св. лет около {2:0} с
+
+en: using level 84: 10 LY round trip about {0:0} s
+tr: уровень 84: рейс туда-обратно на 10 св. лет около {0:0} с
+
+en: Shorter routes ({0})
+tr: Более короткие маршруты ({0})
+
+en: None right now.
+tr: Сейчас нет.
+
+en: {0} more being watched (shown once they hold {1} minutes in a row).
+tr: Ещё под наблюдением: {0} (появятся после {1} минут подряд).
+
+en: Routes that no longer do anything ({0})
+tr: Маршруты, которые больше ничего не делают ({0})
+
+en: None.
+tr: Нет.
+
+en:  (added by Route Optimizer)
+tr:  (добавлен Route Optimizer)
+
+en: Switch off
+tr: Выключить
+
+en: Switched off {0} route (not deleted). Switch it back on below.
+tr: Маршрут {0} выключен (не удалён). Включите его снова ниже.
+
+en: Show dismissed suggestions again ({0})
+tr: Снова показать отклонённые предложения ({0})
+
+en: Now from 
+tr: Сейчас поступает с 
+
+en:  (average {0:0.0} LY).
+tr:  (в среднем {0:0.0} св. лет).
+
+en: , in the same star system
+tr: , в той же звёздной системе
+
+en: Nearer: {0}, {1:0.0} LY ({2}, {3:0}% full; your vessels fetch it){4}.
+tr: Ближе: {0}, {1:0.0} св. лет ({2}, заполнено {3:0}%; ваши корабли забирают){4}.
+
+en: Nearer: {0}, {1:0.0} LY ({2}, {3:0}% full, ships out or charging {4:0}% of the time){5}.
+tr: Ближе: {0}, {1:0.0} св. лет ({2}, заполнено {3:0}%, корабли в рейсе или на зарядке {4:0}% времени){5}.
+
+en: If all of it came from there: round trips about {0:0}% shorter, about {1:0.0} of the {2:0.0} ships on the way freed{3}.
+tr: Если бы всё шло оттуда: рейсы короче примерно на {0:0}%, освободится около {1:0.0} из {2:0.0} кораблей в пути{3}.
+
+en: , about {0:0} fewer warp trips an hour
+tr: , примерно на {0:0} варп-рейсов в час меньше
+
+en: Add route
+tr: Добавить маршрут
+
+en: {0} route {1} <-> {2} set up{3}. Give it about 10 minutes to take over.
+tr: Маршрут {0} {1} <-> {2} создан{3}. Дайте ему около 10 минут, чтобы взять поставки на себя.
+
+en: Replace ({0} farther route{1})
+tr: Заменить (более дальних маршрутов: {0})
+
+en: Add a {0} route {1} <-> {2} and switch off (not delete) {3}'s {4} routes to {5}? Those suppliers can still ship when nothing nearer can. Switch them back on with the button at the bottom.
+tr: Добавить маршрут {0} {1} <-> {2} и выключить (не удалить) маршруты {4} планеты {3} к {5}? Эти поставщики всё ещё смогут отправлять, когда ближние не могут. Включите их снова кнопкой внизу.
+
+en: Replace
+tr: Заменить
+
+en: {0} route {1} <-> {2} set up and {3} farther route{4} switched off.
+tr: Маршрут {0} {1} <-> {2} создан, выключено более дальних маршрутов: {3}.
+
+en: Dismiss
+tr: Отклонить
+
+en: Won't suggest {0} for {1}'s {2} again (saved with the game).
+tr: Больше не будет предлагать {0} для {2} на {1} (сохраняется с игрой).
+
+en: Items shipped by ILS
+tr: Предметы, перевозимые через ILS
+
+en:  (no more ILS)
+tr:  (больше ILS не нужно)
+
+en: \n  {0} planets
+tr: \n  планет: {0}
+
+en:  · +{0} ILS would help
+tr:  · +{0} ILS помогут
+
+en: Show "no more ILS" items ({0})
+tr: Показать предметы «больше ILS не нужно» ({0})
+
+en: No item is shipped by ILS yet.
+tr: Пока ни один предмет не перевозится через ILS.
+
+en: {0}: supplier planets
+tr: {0}: планеты-поставщики
+
+en: Don't suggest more ILS for {0} (any planet)
+tr: Не предлагать больше ILS для {0} (любая планета)
+
+en: Per minute, over the last game minute. "Can export" is the game's max production at your current research (the Production stats figure, so it rises with Vein Utilization) minus what the planet uses itself. "ILS can carry" is an estimate of the most its supply ILS can move: its vessels not busy with other items, full loads, at your current vessel speed and its average shipping distance, plus what other planets' vessels fetch from it now. When it can export more than its ILS can carry and its ILS are already 75%+ used, +ILS is how many more would carry it all; below 75%, demand is the limit, not its ILS. "Ships out" is how often all its vessels are away; "Charging" how often idle vessels lack the energy for a ~10 LY warp trip.
+tr: В минуту, за последнюю игровую минуту. «Можно экспортировать» — максимальное производство игры при вашем текущем уровне исследований (значение из статистики производства, растёт с использованием жил) минус собственное потребление планеты. «Вместимость ILS» — оценка максимума, который могут перевезти её ILS снабжения: её корабли, не занятые другими предметами, полные загрузки, при вашей текущей скорости кораблей и средней дальности, плюс то, что сейчас забирают корабли других планет. Если она может экспортировать больше, чем перевозят её ILS, а ILS уже используются на 75%+, +ILS показывает, сколько ещё нужно, чтобы вывезти всё; ниже 75% ограничение — спрос, а не ILS. «Корабли в рейсе» — как часто все её корабли отсутствуют; «Зарядка» — как часто свободным кораблям не хватает энергии на варп-рейс ~10 св. лет.
+
+en:  OC
+tr:  ОК
+
+en: counting
+tr: подсчёт
+
+en: No room for more ILS on this planet (stop suggesting them, for every item)
+tr: На этой планете нет места для новых ILS (больше не предлагать, для всех предметов)
+
+en: {0} planet(s) are near their ILS limit for {1}: {2} more supply ILS would let them ship all they can make.
+tr: Планет у предела ILS по {1}: {0}; ещё {2} ILS снабжения позволят отправлять всё, что они производят.
+
+en: No {0} supplier is near its ILS limit: more ILS won't help now.
+tr: Ни один поставщик {0} не близок к пределу ILS: больше ILS сейчас не поможет.
+
+en: Remove routes added by Route Optimizer ({0})
+tr: Удалить маршруты, добавленные Route Optimizer ({0})
+
+en: Remove the {0} route{1} Route Optimizer created? Routes you made yourself are not touched.
+tr: Удалить созданные Route Optimizer маршруты ({0})? Ваши собственные маршруты не затрагиваются.
+
+en: Remove routes
+tr: Удалить маршруты
+
+en: Removed {0} route(s) Route Optimizer had added. The list updates within a game minute.
+tr: Удалено маршрутов, добавленных Route Optimizer: {0}. Список обновится в течение игровой минуты.
+
+en: Undo local receive changes ({0})
+tr: Отменить изменения локального приёма ({0})
+
+en: Set the {0} ILS slot{1} Route Optimizer changed back to their previous local setting?
+tr: Вернуть изменённые Route Optimizer ячейки ILS ({0}) к прежней локальной настройке?
+
+en: Undo
+tr: Отменить
+
+en: {0} ILS set back to their previous local setting.
+tr: ILS возвращено к прежней локальной настройке: {0}.
+
+en: Switch routes back on ({0})
+tr: Снова включить маршруты ({0})
+
+en: Switch back on the {0} route{1} Route Optimizer switched off?
+tr: Снова включить выключенные Route Optimizer маршруты ({0})?
+
+en: Switch on
+tr: Включить
+
+en: {0} route(s) switched back on.
+tr: Снова включено маршрутов: {0}.
+
+en: Close
+tr: Закрыть
+
+en: Cancel
+tr: Отмена
+

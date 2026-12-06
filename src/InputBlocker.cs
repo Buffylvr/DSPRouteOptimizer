@@ -1,4 +1,4 @@
-// Shared file: kept identical in Dashboard Alarms and Route Optimizer (only the namespace differs). Change both together.
+// Shared file: kept identical in Dashboard Alarms, Route Optimizer and WaldoVeins (only the namespace differs). Change all together.
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;

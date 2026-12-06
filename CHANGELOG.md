@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0
+- Every language the game offers: English, Simplified Chinese, French, German, Japanese, Korean, Spanish and
+  Russian, following the game's language, with English as the fallback. Everything but English was written by an
+  AI language model, best effort; corrections are very welcome.
+- Japanese, Korean and Russian text now draws with a system font when the game's font lacks the characters.
+- The red shortage notice no longer cuts off its second line of text.
+
 ## 1.1.1
 - Ticking "Don't alarm for this item" takes the item off the shortage notice at once (the notice goes away if it
   was the only one), instead of at the next report.

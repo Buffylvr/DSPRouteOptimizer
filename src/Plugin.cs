@@ -17,7 +17,7 @@ namespace RouteOptimizer
     {
         public const string Guid = "buffylvr.dsp.routeoptimizer";
         public const string Name = "Route Optimizer";
-        public const string Version = "1.1.1";
+        public const string Version = "1.2.0";
         private const string ZhNote = "\n（中文由 AI 语言模型生成，作者不懂中文。）";
 
         internal static ManualLogSource Log;
