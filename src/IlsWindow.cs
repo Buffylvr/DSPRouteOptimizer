@@ -58,6 +58,10 @@ namespace RouteOptimizer
         public static void Toggle()
         {
             open = !open;
+            if (!open)
+            {
+                OnClosed();
+            }
             if (open && !placed)
             {
                 windowRect.x = Mathf.Max(20, (Screen.width / Scale - windowRect.width) / 2);
@@ -69,6 +73,11 @@ namespace RouteOptimizer
         public static void Reset()
         {
             open = false;
+            reviewSug = null;
+            reviewStale = null;
+            routesChanged = false;
+            cooldownUntil = 0;
+            neverOpen = null;
             ticked.Clear();
             ClearConfirm();
             selectedItem = 0;
@@ -225,11 +234,15 @@ namespace RouteOptimizer
             GameSkin.DrawBannerPanel(noticeRect, IlsAlarm.State == AlarmState.Alarming);
             GUILayout.BeginArea(new Rect(noticeRect.x + 8, noticeRect.y + 8, w - 16, h));
             GUILayout.BeginHorizontal();
-            GUILayout.Label(text, line, GUILayout.Width(textW));
+            // explicit height: without it GUILayout sizes the label by CalcHeight, which under-measures wrapped text
+            GUILayout.Label(text, line, GUILayout.Width(textW), GUILayout.Height(textH - line.margin.vertical - 2));
             GUILayout.FlexibleSpace();
             if (GUILayout.Button(openAdvisor, GUILayout.Width(ButtonW(openAdvisor))))
             {
                 if (!open) Toggle();
+                // the alert is about a shortage: always land on the Shortages tab, whatever tab was open last
+                tab = 0;
+                ClearConfirm();
                 selectedItem = IlsAlarm.Raised[0].ItemId;
             }
             if (GUILayout.Button(snooze, GUILayout.Width(ButtonW(snooze))))
@@ -257,7 +270,9 @@ namespace RouteOptimizer
                 singleLine[style] = one;
             }
             float pad = style.padding.horizontal;
-            float avail = Mathf.Max(20f, width - pad);
+            // wrap 6% early: the game font renders a little wider than single-line measurements, so a word that
+            // "just fits" by the count wraps on screen and the last line was cut off (user screenshot 2026-12-07)
+            float avail = Mathf.Max(20f, (width - pad) * 0.94f);
             float lineH = one.CalcSize(new GUIContent("Ag")).y - style.padding.vertical;
             float spaceW = one.CalcSize(new GUIContent("a a")).x - one.CalcSize(new GUIContent("aa")).x;
             int lines = 1;
@@ -330,10 +345,10 @@ namespace RouteOptimizer
         {
             var parts = IlsAlarm.Raised.Take(3).Select(s =>
             {
-                string text = string.Format(CultureInfo.InvariantCulture, L.T("{0} dry {1:0}% of the time ({2} ILS, {3})", "{0} {1:0}% 的时间断供（{2} 个星际物流站，{3}）"), s.Name, s.DryPct, s.SlotsDry10, DryCauses.Label(s.MainCause));
+                string text = string.Format(CultureInfo.InvariantCulture, L.T("{0} dry {1:0.#}% of the time ({2} ILS, {3})", "{0} {1:0.#}% 的时间断供（{2} 个星际物流站，{3}）"), s.Name, s.DryPct, s.SlotsDry10, DryCauses.Label(s.MainCause));
                 if (IlsAlarm.WorstPlanet.TryGetValue(s.ItemId, out PlanetAdvice p))
                 {
-                    text += string.Format(CultureInfo.InvariantCulture, L.T(", worst {0} {1:0}%", "，最严重 {0} {1:0}%"), IlsCensus.PlanetName(p.PlanetId), p.DryPct);
+                    text += string.Format(CultureInfo.InvariantCulture, L.T(", worst {0} {1:0.#}%", "，最严重 {0} {1:0.#}%"), IlsCensus.PlanetName(p.PlanetId), p.DryPct);
                 }
                 return text;
             }).ToList();
@@ -369,7 +384,9 @@ namespace RouteOptimizer
             int extraIls = report == null ? 0 : report.Supply.Values.Sum(SuggestedTotal);
             if (GUILayout.Button(supplyTab, tab == 1 ? GameSkin.SelectedButton : GUI.skin.button, GUILayout.Width(ButtonW(supplyTab) + (extraIls > 0 ? 34 : 20)))) { tab = 1; ClearConfirm(); }
             if (extraIls > 0) Badge(L.T("Some supply planets would ship more with more ILS", "有供应星球增加物流站后可运出更多"));
-            int readyRoutes = report == null ? 0 : report.RouteSuggestions.Count(s => s.Ready) + report.StaleRoutes.Count(s => s.Ready);
+            int readyRoutes = Reevaluating ? 0
+                : reviewSug != null ? reviewSug.Count + reviewStale.Count
+                : report == null ? 0 : report.RouteSuggestions.Count(s => s.Ready) + report.StaleRoutes.Count(s => s.Ready);
             string routeTab = readyRoutes > 0 ? L.T($"Route review ({readyRoutes})", $"航线检查（{readyRoutes}）") : L.T("Route review", "航线检查");
             if (GUILayout.Button(routeTab, tab == 3 ? GameSkin.SelectedButton : GUI.skin.button, GUILayout.Width(ButtonW(routeTab) + 20))) { tab = 3; ClearConfirm(); }
             if (DashboardAlarmsLink.Present)
@@ -869,9 +886,29 @@ namespace RouteOptimizer
                 : string.Format(CultureInfo.InvariantCulture, L.T("using level 84: 10 LY round trip about {0:0} s", "使用 84 级：10 光年往返约 {0:0} 秒"), IlsCensus.RoundTripSeconds(10, IlsCensus.RefSailSpeed, IlsCensus.RefWarpSpeed)), small, GUILayout.ExpandWidth(false));
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
+            if (Reevaluating)
+            {
+                DrawReevaluating();
+                return;
+            }
+            if (reviewSug == null || reviewData != GameMain.data)
+            {
+                TakeReviewSnapshot(report);
+            }
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(string.Format(CultureInfo.InvariantCulture,
+                L.T("This list was made {0:0} game minute(s) ago and stays as it is while the window is open, so it won't change while you work through it.",
+                    "此列表生成于 {0:0} 游戏分钟前，窗口打开期间保持不变，方便你逐条处理。"),
+                Math.Max(0, (GameMain.gameTick - reviewTick) / 3600.0)), small);
+            if (GUILayout.Button(L.T("Refresh list", "刷新列表"), GUILayout.ExpandWidth(false)))
+            {
+                TakeReviewSnapshot(report);
+                neverOpen = null;
+            }
+            GUILayout.EndHorizontal();
             routeScroll = GUILayout.BeginScrollView(routeScroll, GUILayout.ExpandHeight(true));
-            var ready = report.RouteSuggestions.Where(s => s.Ready).ToList();
-            int watching = report.RouteSuggestions.Count - ready.Count;
+            var ready = reviewSug.ToList();
+            int watching = reviewWatching;
             GUILayout.Label(L.T($"Shorter routes ({ready.Count})", $"更短的航线（{ready.Count}）"), title);
             if (ready.Count == 0)
             {
@@ -888,7 +925,7 @@ namespace RouteOptimizer
                     $"另有 {watching} 条正在观察（连续保持 {IlsCensus.RouteReviewHoldWindows} 分钟后显示）。"), small);
             }
 
-            var stale = report.StaleRoutes.Where(s => s.Ready).ToList();
+            var stale = reviewStale.ToList();
             GUILayout.Space(6);
             GUILayout.Label(L.T($"Routes that no longer do anything ({stale.Count})", $"已失效的航线（{stale.Count}）"), title);
             if (stale.Count == 0)
@@ -907,15 +944,189 @@ namespace RouteOptimizer
                     {
                         int n = IlsActions.DisableRoutes(new[] { route });
                         report.StaleRoutes.Remove(r);
+                        reviewStale?.Remove(r);
+                        routesChanged = true;
                         ShowResult(L.T($"Switched off {n} route (not deleted). Switch it back on below.", $"已关闭 {n} 条航线（未删除）。可在下方重新开启。"));
                     });
                 }
+                NeverButton("stale:" + r.AstroA + ":" + r.AstroB + ":" + r.ItemId);
                 GUILayout.EndHorizontal();
+                DrawNeverChoices("stale:" + r.AstroA + ":" + r.AstroB + ":" + r.ItemId, new[] { r.AstroA, r.AstroB }, r.ItemId);
             }
+            DrawNeverList();
             GUILayout.EndScrollView();
+            DrawReviewFooter();
+        }
+
+        // ---------------------------------------------------------------- route review: frozen list, re-evaluation, never-suggest
+
+        /// <summary>Game minutes after the window is closed with routes changed before suggestions show again.</summary>
+        public static float ReevaluateMinutes = 15f;
+
+        // the list shown while the window is open: taken once, so it doesn't change while the player works through it
+        private static List<RouteSuggestion> reviewSug;
+        private static List<StaleRoute> reviewStale;
+        private static int reviewWatching;
+        private static long reviewTick;
+        private static GameData reviewData;
+        // routes were added, replaced or switched off since the window was opened
+        private static bool routesChanged;
+        // game tick until which the tab re-evaluates instead of suggesting (0: not re-evaluating)
+        private static long cooldownUntil;
+        // the card whose "Never suggest" choices are showing
+        private static string neverOpen;
+        private static bool showNever;
+
+        private static bool Reevaluating => cooldownUntil > 0 && GameMain.gameTick < cooldownUntil;
+
+        private static void TakeReviewSnapshot(IlsReport report)
+        {
+            reviewSug = report.RouteSuggestions.Where(x => x.Ready).ToList();
+            reviewStale = report.StaleRoutes.Where(x => x.Ready).ToList();
+            reviewWatching = report.RouteSuggestions.Count - reviewSug.Count;
+            reviewTick = report.Tick;
+            reviewData = GameMain.data;
+        }
+
+        /// <summary>The window closed: the next opening takes a fresh list, after a re-evaluation if routes changed.</summary>
+        private static void OnClosed()
+        {
+            reviewSug = null;
+            reviewStale = null;
+            neverOpen = null;
+            if (routesChanged && ReevaluateMinutes > 0)
+            {
+                cooldownUntil = GameMain.gameTick + (long)(ReevaluateMinutes * 3600);
+            }
+            routesChanged = false;
+        }
+
+        private static void DrawReevaluating()
+        {
+            double left = Math.Max(0, (cooldownUntil - GameMain.gameTick) / 3600.0);
+            GUILayout.Space(10);
+            GUILayout.Label(L.T("Re-evaluating logistics based on the routes you just changed", "正在根据你刚更改的航线重新评估物流"), title);
+            GUILayout.Label(string.Format(CultureInfo.InvariantCulture,
+                L.T("Ships need time to settle into the new routes, so suggestions made now would be based on the old traffic. New suggestions in about {0:0} game minute(s).",
+                    "运输船需要时间适应新航线，现在给出的建议会基于旧的运输情况。约 {0:0} 游戏分钟后给出新建议。"), Math.Ceiling(left)), wrap);
+            GUILayout.Space(6);
+            if (GUILayout.Button(L.T("Make suggestions now", "立即给出建议"), GUILayout.ExpandWidth(false)))
+            {
+                cooldownUntil = 0;
+                reviewSug = null;
+            }
+            GUILayout.FlexibleSpace();
+            DrawReviewFooter();
+        }
+
+        private static void DrawReviewFooter()
+        {
             if (IlsActions.Dismissed.Count > 0 && GUILayout.Button(L.T($"Show dismissed suggestions again ({IlsActions.Dismissed.Count})", $"重新显示已忽略的建议（{IlsActions.Dismissed.Count}）"), GUILayout.ExpandWidth(false)))
             {
                 IlsActions.Queue(() => IlsActions.Dismissed.Clear());
+            }
+        }
+
+        private static string StarName(int starId) =>
+            GameMain.galaxy?.StarById(starId)?.displayName ?? ("star " + starId);
+
+        private static void NeverButton(string key)
+        {
+            if (GUILayout.Button(L.T("Never suggest...", "不再建议..."), neverOpen == key ? GameSkin.SelectedButton : GUI.skin.button, GUILayout.ExpandWidth(false)))
+            {
+                neverOpen = neverOpen == key ? null : key;
+            }
+        }
+
+        /// <summary>The choices under a card whose "Never suggest..." was clicked: each planet, its star system, the item.</summary>
+        private static void DrawNeverChoices(string key, int[] planets, int item)
+        {
+            if (neverOpen != key)
+            {
+                return;
+            }
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(L.T("Never make route suggestions for:", "不再为以下对象建议航线："), small, GUILayout.ExpandWidth(false));
+            foreach (int p in planets.Distinct())
+            {
+                string name = IlsCensus.PlanetName(p);
+                if (GUILayout.Button(L.T($"planet {name}", $"星球 {name}"), GUILayout.ExpandWidth(false)))
+                {
+                    Never(IlsActions.NeverPlanets, p, L.T($"the planet {name}", $"星球 {name}"));
+                }
+            }
+            foreach (int star in planets.Select(p => p / 100).Distinct())
+            {
+                string name = StarName(star);
+                if (GUILayout.Button(L.T($"the {name} system", $"{name} 星系"), GUILayout.ExpandWidth(false)))
+                {
+                    Never(IlsActions.NeverStars, star, L.T($"the {name} system", $"{name} 星系"));
+                }
+            }
+            string itemName = IlsCensus.ItemName(item);
+            if (GUILayout.Button(L.T($"product {itemName}", $"产品 {itemName}"), GUILayout.ExpandWidth(false)))
+            {
+                Never(IlsActions.NeverItems, item, itemName);
+            }
+            if (GUILayout.Button(L.T("Cancel", "取消"), GUILayout.ExpandWidth(false)))
+            {
+                neverOpen = null;
+            }
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+        }
+
+        private static void Never(HashSet<int> set, int id, string what)
+        {
+            neverOpen = null;
+            IlsActions.Queue(() =>
+            {
+                set.Add(id);
+                // off the list at once, not at the next report
+                reviewSug?.RemoveAll(x => IlsActions.NeverSuggest(x.ConsumerPlanet, x.ItemId));
+                reviewStale?.RemoveAll(x => IlsActions.NeverSuggest(x.AstroA, x.ItemId) || IlsActions.NeverSuggest(x.AstroB, x.ItemId));
+                IlsCensus.Latest?.RouteSuggestions.RemoveAll(x => IlsActions.NeverSuggest(x.ConsumerPlanet, x.ItemId));
+                IlsCensus.Latest?.StaleRoutes.RemoveAll(x => IlsActions.NeverSuggest(x.AstroA, x.ItemId) || IlsActions.NeverSuggest(x.AstroB, x.ItemId));
+                ShowResult(L.T($"Won't make route suggestions for {what} again (saved with the game). Undo it in the never-suggest list at the bottom.",
+                    $"不再为 {what} 建议航线（随存档保存）。可在底部的“不再建议”列表中撤销。"));
+            });
+        }
+
+        /// <summary>The never-suggest list, folded by default, with "Allow again" for each entry.</summary>
+        private static void DrawNeverList()
+        {
+            int n = IlsActions.NeverCount;
+            if (n == 0)
+            {
+                return;
+            }
+            GUILayout.Space(10);
+            if (GUILayout.Button((showNever ? "▾ " : "▸ ") + L.T($"Never suggest for ({n})", $"不再建议（{n}）"), GUILayout.ExpandWidth(false)))
+            {
+                showNever = !showNever;
+            }
+            if (!showNever)
+            {
+                return;
+            }
+            NeverRows(IlsActions.NeverPlanets, p => L.T($"planet {IlsCensus.PlanetName(p)}", $"星球 {IlsCensus.PlanetName(p)}"));
+            NeverRows(IlsActions.NeverStars, st => L.T($"the {StarName(st)} system", $"{StarName(st)} 星系"));
+            NeverRows(IlsActions.NeverItems, i => L.T($"product {IlsCensus.ItemName(i)}", $"产品 {IlsCensus.ItemName(i)}"));
+        }
+
+        private static void NeverRows(HashSet<int> set, Func<int, string> label)
+        {
+            foreach (int id in set.ToList())
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(label(id), wrap, GUILayout.ExpandWidth(false));
+                if (GUILayout.Button(L.T("Allow again", "重新允许"), GUILayout.ExpandWidth(false)))
+                {
+                    IlsActions.Queue(() => set.Remove(id));
+                    ShowResult(L.T("Allowed again. Its suggestions come back after they hold for the usual time.", "已重新允许。其建议在照常保持一段时间后重新出现。"));
+                }
+                GUILayout.FlexibleSpace();
+                GUILayout.EndHorizontal();
             }
         }
 
@@ -945,6 +1156,8 @@ namespace RouteOptimizer
                 {
                     int n = IlsActions.AddRoutes(s.ConsumerPlanet, new[] { s.Candidate }, s.ItemId);
                     IlsCensus.Latest?.RouteSuggestions.Remove(s);
+                    reviewSug?.Remove(s);
+                    routesChanged = true;
                     ShowResult(L.T($"{item} route {planet} <-> {cand} set up{(n == 0 ? " (it already existed)" : "")}. Give it about 10 minutes to take over.",
                         $"已设置 {item} 航线 {planet} <-> {cand}{(n == 0 ? "（已存在）" : "")}。约 10 分钟后生效。"));
                 });
@@ -963,6 +1176,8 @@ namespace RouteOptimizer
                         {
                             int off = IlsActions.ReplaceRoutes(s.ConsumerPlanet, s.Candidate, s.ItemId, far);
                             IlsCensus.Latest?.RouteSuggestions.Remove(s);
+                            reviewSug?.Remove(s);
+                            routesChanged = true;
                             ShowResult(L.T($"{item} route {planet} <-> {cand} set up and {off} farther route{(off == 1 ? "" : "s")} switched off.", $"已设置 {item} 航线 {planet} <-> {cand}，并关闭 {off} 条更远的航线。"));
                         });
                     });
@@ -973,11 +1188,14 @@ namespace RouteOptimizer
                 {
                     IlsActions.Dismissed.Add(IlsActions.DismissKey(s.ConsumerPlanet, s.ItemId, s.Candidate));
                     IlsCensus.Latest?.RouteSuggestions.Remove(s);
+                    reviewSug?.Remove(s);
                     ShowResult(L.T($"Won't suggest {cand} for {planet}'s {item} again (saved with the game).", $"不再为 {planet} 的 {item} 建议 {cand}（随存档保存）。"));
                 });
             }
+            NeverButton("sug:" + s.ConsumerPlanet + ":" + s.ItemId);
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
+            DrawNeverChoices("sug:" + s.ConsumerPlanet + ":" + s.ItemId, new[] { s.ConsumerPlanet }, s.ItemId);
         }
 
         // ---------------------------------------------------------------- supply tab
@@ -1146,6 +1364,7 @@ namespace RouteOptimizer
             if (GUILayout.Button(L.T("Close", "关闭"), GUILayout.Width(ButtonW(L.T("Close", "关闭")))))
             {
                 open = false;
+                OnClosed();
                 ClearConfirm();
             }
             GUILayout.EndHorizontal();

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+- **Open Route Optimizer** on the shortage banner always opens on the **Shortages** tab (it used to open on the last tab used).
+- Escape closes the Route Optimizer window first, before any game window.
+- Route review: the list no longer changes while the window is open (**Refresh list** takes a new one).
+- Route review: after you change routes and close the window, the tab re-evaluates for 15 game minutes (config
+  `RouteReview.ReevaluateMinutes`) before suggesting again; **Make suggestions now** skips the wait.
+- Route review: **Never suggest...** for a planet, its star system or a product, with an **Allow again** list.
+- Results of a change show only in the window while it is open; the game's pop-up used to appear hidden under it.
+
 ## 1.2.0
 - Every language the game offers: English, Simplified Chinese, French, German, Japanese, Korean, Spanish and
   Russian, following the game's language, with English as the fallback. Everything but English was written by an

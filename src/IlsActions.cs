@@ -39,6 +39,17 @@ namespace RouteOptimizer
         /// <summary>Route review suggestions the player dismissed: (consumer planet, item, supplier planet), saved.</summary>
         public static readonly HashSet<long> Dismissed = new HashSet<long>();
 
+        /// <summary>Route review: never suggest anything for these consumer planets, star systems (star id) or items. Saved.</summary>
+        public static readonly HashSet<int> NeverPlanets = new HashSet<int>();
+        public static readonly HashSet<int> NeverStars = new HashSet<int>();
+        public static readonly HashSet<int> NeverItems = new HashSet<int>();
+
+        /// <summary>The player asked for no route review suggestions for this planet, its star system or this item.</summary>
+        public static bool NeverSuggest(int planet, int item) =>
+            NeverItems.Contains(item) || NeverPlanets.Contains(planet) || NeverStars.Contains(planet / 100);
+
+        public static int NeverCount => NeverPlanets.Count + NeverStars.Count + NeverItems.Count;
+
         /// <summary>Planets the player marked as having no room to land more ILS: never suggested more supply ILS. Saved.</summary>
         public static readonly HashSet<int> NoRoomPlanets = new HashSet<int>();
         /// <summary>Items the player wants no more supply ILS suggested for, on any planet.</summary>
@@ -70,6 +81,9 @@ namespace RouteOptimizer
             NoIlsItems.Clear();
             CollectorsOffIls.Clear();
             CollectorsOffPlanets.Clear();
+            NeverPlanets.Clear();
+            NeverStars.Clear();
+            NeverItems.Clear();
         }
 
         public static void Queue(Action a) => pending.Enqueue(a);
@@ -285,6 +299,9 @@ namespace RouteOptimizer
 
         private static void Tip(string text)
         {
+            // With our window open the game's tip would appear under it (at the mouse, which is on our button) and
+            // never be seen; the window shows the result itself (IlsWindow.ShowResult).
+            if (IlsWindow.Open) return;
             try { UIRealtimeTip.Popup(text, false); } catch { }
         }
 
@@ -292,7 +309,7 @@ namespace RouteOptimizer
 
         public static void Write(BinaryWriter w)
         {
-            w.Write(5);
+            w.Write(6);
             w.Write(LocalChanges.Count);
             foreach (LocalChange c in LocalChanges)
             {
@@ -342,6 +359,15 @@ namespace RouteOptimizer
             {
                 w.Write(i);
             }
+            // version 6
+            foreach (HashSet<int> set in new[] { NeverPlanets, NeverStars, NeverItems })
+            {
+                w.Write(set.Count);
+                foreach (int i in set)
+                {
+                    w.Write(i);
+                }
+            }
         }
 
         public static void Read(BinaryReader r)
@@ -353,6 +379,9 @@ namespace RouteOptimizer
             NoIlsItems.Clear();
             CollectorsOffIls.Clear();
             CollectorsOffPlanets.Clear();
+            NeverPlanets.Clear();
+            NeverStars.Clear();
+            NeverItems.Clear();
             int version = r.ReadInt32();
             int n = r.ReadInt32();
             for (int i = 0; i < n; i++)
@@ -407,6 +436,17 @@ namespace RouteOptimizer
                 for (int i = 0; i < c; i++)
                 {
                     NoIlsItems.Add(r.ReadInt32());
+                }
+            }
+            if (version >= 6)
+            {
+                foreach (HashSet<int> set in new[] { NeverPlanets, NeverStars, NeverItems })
+                {
+                    int c = r.ReadInt32();
+                    for (int i = 0; i < c; i++)
+                    {
+                        set.Add(r.ReadInt32());
+                    }
                 }
             }
         }

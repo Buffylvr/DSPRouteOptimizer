@@ -132,11 +132,11 @@ tr: Отложить на {0:0.#} мин
 en: Open Route Optimizer
 tr: Открыть Route Optimizer
 
-en: {0} dry {1:0}% of the time ({2} ILS, {3})
-tr: {0} пусто {1:0}% времени ({2} ILS, {3})
+en: {0} dry {1:0.#}% of the time ({2} ILS, {3})
+tr: {0} пусто {1:0.#}% времени ({2} ILS, {3})
 
-en: , worst {0} {1:0}%
-tr: , хуже всего {0} {1:0}%
+en: , worst {0} {1:0.#}%
+tr: , хуже всего {0} {1:0.#}%
 
 en: {0} more
 tr: ещё {0}
@@ -528,3 +528,48 @@ tr: Закрыть
 en: Cancel
 tr: Отмена
 
+
+en: This list was made {0:0} game minute(s) ago and stays as it is while the window is open, so it won't change while you work through it.
+tr: Этот список составлен {0:0} игр. мин. назад и не меняется, пока окно открыто, чтобы он не сдвигался, пока вы его разбираете.
+
+en: Refresh list
+tr: Обновить список
+
+en: Re-evaluating logistics based on the routes you just changed
+tr: Переоценка логистики с учётом только что изменённых маршрутов
+
+en: Ships need time to settle into the new routes, so suggestions made now would be based on the old traffic. New suggestions in about {0:0} game minute(s).
+tr: Кораблям нужно время, чтобы освоить новые маршруты, поэтому предложения сейчас опирались бы на старый трафик. Новые предложения примерно через {0:0} игр. мин.
+
+en: Make suggestions now
+tr: Предложить сейчас
+
+en: Never suggest...
+tr: Больше не предлагать...
+
+en: Never make route suggestions for:
+tr: Больше не предлагать маршруты для:
+
+en: planet {0}
+tr: планета {0}
+
+en: the planet {0}
+tr: планеты {0}
+
+en: the {0} system
+tr: системы {0}
+
+en: product {0}
+tr: продукт {0}
+
+en: Won't make route suggestions for {0} again (saved with the game). Undo it in the never-suggest list at the bottom.
+tr: Маршруты для {0} больше не будут предлагаться (сохраняется вместе с игрой). Отменить можно в списке «Больше не предлагать» внизу.
+
+en: Never suggest for ({0})
+tr: Больше не предлагать для ({0})
+
+en: Allow again
+tr: Разрешить снова
+
+en: Allowed again. Its suggestions come back after they hold for the usual time.
+tr: Снова разрешено. Предложения вернутся после обычного времени удержания.

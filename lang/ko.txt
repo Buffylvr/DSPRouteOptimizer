@@ -132,11 +132,11 @@ tr: {0:0.#}분 일시 중지
 en: Open Route Optimizer
 tr: Route Optimizer 열기
 
-en: {0} dry {1:0}% of the time ({2} ILS, {3})
-tr: {0} {1:0}%의 시간 동안 비어 있음 (ILS {2}개, {3})
+en: {0} dry {1:0.#}% of the time ({2} ILS, {3})
+tr: {0} {1:0.#}%의 시간 동안 비어 있음 (ILS {2}개, {3})
 
-en: , worst {0} {1:0}%
-tr: , 최악 {0} {1:0}%
+en: , worst {0} {1:0.#}%
+tr: , 최악 {0} {1:0.#}%
 
 en: {0} more
 tr: {0}개 더
@@ -528,3 +528,48 @@ tr: 닫기
 en: Cancel
 tr: 취소
 
+
+en: This list was made {0:0} game minute(s) ago and stays as it is while the window is open, so it won't change while you work through it.
+tr: 이 목록은 {0:0} 게임 분 전에 만들어졌으며 창이 열려 있는 동안 바뀌지 않아, 검토하는 중에 변하지 않습니다.
+
+en: Refresh list
+tr: 목록 새로 고침
+
+en: Re-evaluating logistics based on the routes you just changed
+tr: 방금 변경한 항로를 바탕으로 물류를 재평가하는 중
+
+en: Ships need time to settle into the new routes, so suggestions made now would be based on the old traffic. New suggestions in about {0:0} game minute(s).
+tr: 수송선이 새 항로에 적응하려면 시간이 필요하므로 지금 제안하면 이전 운송 상황을 기준으로 하게 됩니다. 약 {0:0} 게임 분 후에 새 제안이 나옵니다.
+
+en: Make suggestions now
+tr: 지금 제안하기
+
+en: Never suggest...
+tr: 다시 제안하지 않기...
+
+en: Never make route suggestions for:
+tr: 다음에 대해 항로를 다시 제안하지 않기:
+
+en: planet {0}
+tr: 행성 {0}
+
+en: the planet {0}
+tr: 행성 {0}
+
+en: the {0} system
+tr: {0} 성계
+
+en: product {0}
+tr: 제품 {0}
+
+en: Won't make route suggestions for {0} again (saved with the game). Undo it in the never-suggest list at the bottom.
+tr: {0}에 대해 더 이상 항로를 제안하지 않습니다(세이브에 저장). 아래쪽 '다시 제안하지 않기' 목록에서 되돌릴 수 있습니다.
+
+en: Never suggest for ({0})
+tr: 다시 제안하지 않음 ({0})
+
+en: Allow again
+tr: 다시 허용
+
+en: Allowed again. Its suggestions come back after they hold for the usual time.
+tr: 다시 허용했습니다. 평소의 유지 시간이 지나면 제안이 다시 나타납니다.

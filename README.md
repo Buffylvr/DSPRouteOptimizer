@@ -118,6 +118,11 @@ planets, new ILS or a mined-out supplier can leave routes pointing far away whil
 - **Replace** also switches off (doesn't delete) the planet's routes for that item to farther suppliers, because
   the game takes turns between all routed suppliers.
 - **Dismiss** hides a suggestion for good (saved with the game). A button brings dismissed ones back.
+- **Never suggest...** stops all suggestions for a planet, its star system or a product (saved with the game). The
+  never-suggest list at the bottom of the tab has **Allow again** for each.
+- The list stays as it is while the window is open, so it doesn't change while you work through it (**Refresh list**
+  takes a new one). After you add, replace or switch off routes and close the window, the tab waits 15 game minutes
+  for the ships to settle into the new routes before suggesting again; **Make suggestions now** skips the wait.
 - Routes whose suppliers stopped supplying the item, or stayed empty, are listed with **Switch off**.
 - **Switch routes back on** at the bottom undoes every switch-off.
 
@@ -181,6 +186,7 @@ In `BepInEx/config/buffylvr.dsp.routeoptimizer.cfg`:
 | `Sound.AlarmVolumePercent` | 50 | Volume of the shortage alarm sound. |
 | `Sound.PlayWithSoundOff` | true | Play the alarm even when the game's master or effects volume is down or off. |
 | `RouteReview.UseCurrentVesselSpeed` | true | The Route review checkbox: base estimates on your current Logistics Carrier Engine speeds. |
+| `RouteReview.ReevaluateMinutes` | 15 | Game minutes the Route review tab waits after you change routes and close the window. 0: no wait. |
 
 ## Notes
 
