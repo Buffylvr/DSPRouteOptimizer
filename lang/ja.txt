@@ -132,11 +132,11 @@ tr: {0:0.#} 分スヌーズ
 en: Open Route Optimizer
 tr: Route Optimizer を開く
 
-en: {0} dry {1:0}% of the time ({2} ILS, {3})
-tr: {0} が {1:0}% の時間空（ILS {2} 基、{3}）
+en: {0} dry {1:0.#}% of the time ({2} ILS, {3})
+tr: {0} が {1:0.#}% の時間空（ILS {2} 基、{3}）
 
-en: , worst {0} {1:0}%
-tr: 、最悪 {0} {1:0}%
+en: , worst {0} {1:0.#}%
+tr: 、最悪 {0} {1:0.#}%
 
 en: {0} more
 tr: 他 {0} 件
@@ -528,3 +528,48 @@ tr: 閉じる
 en: Cancel
 tr: キャンセル
 
+
+en: This list was made {0:0} game minute(s) ago and stays as it is while the window is open, so it won't change while you work through it.
+tr: このリストは {0:0} ゲーム分前に作成され、ウィンドウを開いている間は変わりません。確認中に入れ替わることはありません。
+
+en: Refresh list
+tr: リストを更新
+
+en: Re-evaluating logistics based on the routes you just changed
+tr: 変更したばかりの航路をもとに物流を再評価中
+
+en: Ships need time to settle into the new routes, so suggestions made now would be based on the old traffic. New suggestions in about {0:0} game minute(s).
+tr: 輸送船が新しい航路に慣れるまで時間がかかるため、今の提案は古い輸送状況に基づいてしまいます。約 {0:0} ゲーム分後に新しい提案を表示します。
+
+en: Make suggestions now
+tr: 今すぐ提案する
+
+en: Never suggest...
+tr: 今後提案しない...
+
+en: Never make route suggestions for:
+tr: 今後航路を提案しない対象：
+
+en: planet {0}
+tr: 惑星 {0}
+
+en: the planet {0}
+tr: 惑星 {0}
+
+en: the {0} system
+tr: {0} 星系
+
+en: product {0}
+tr: 製品 {0}
+
+en: Won't make route suggestions for {0} again (saved with the game). Undo it in the never-suggest list at the bottom.
+tr: {0} について今後航路を提案しません（セーブデータに保存）。下部の「今後提案しない」リストで元に戻せます。
+
+en: Never suggest for ({0})
+tr: 今後提案しない（{0}）
+
+en: Allow again
+tr: 再び許可
+
+en: Allowed again. Its suggestions come back after they hold for the usual time.
+tr: 再び許可しました。通常の保持時間を満たすと提案が戻ります。

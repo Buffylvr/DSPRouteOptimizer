@@ -16,7 +16,7 @@ namespace RouteOptimizer
     ///  - stock there (50%+ full or shippable) and headroom: its ships out or charging less than half the time,
     ///    so moving more load onto it won't starve the planets it already serves;
     ///  - holding for HoldWindows windows in a row (15 game minutes by default), so one odd minute doesn't count;
-    ///  - not dismissed by the player.
+    ///  - not dismissed by the player, and not for a planet, star system or item the player said never to suggest for.
     /// It also lists enabled routes whose supplier side no longer supplies the item, or stayed empty.
     /// </summary>
     public static partial class IlsCensus
@@ -114,7 +114,7 @@ namespace RouteOptimizer
                 int consumer = kv.Key.planet, item = kv.Key.item;
                 int total = kv.Value.Values.Sum();
                 double inFlight = (double)total / samples;
-                if (inFlight < MinShipsInFlight || !supplyPlanets.TryGetValue(item, out var planets))
+                if (inFlight < MinShipsInFlight || IlsActions.NeverSuggest(consumer, item) || !supplyPlanets.TryGetValue(item, out var planets))
                 {
                     continue;
                 }
@@ -269,6 +269,7 @@ namespace RouteOptimizer
                 if (kv.Value == null || !kv.Value.enable) continue;
                 int a = (int)(kv.Key & 0x3FFFFF), b = (int)((kv.Key >> 22) & 0x3FFFFF), item = (int)(kv.Key >> 44);
                 if (a % 100 == 0 || b % 100 == 0 || item <= 0) continue;
+                if (IlsActions.NeverSuggest(a, item) || IlsActions.NeverSuggest(b, item)) continue;
                 bool supA = supplies.Contains((a, item)), supB = supplies.Contains((b, item));
                 bool demA = demands.Contains((a, item)), demB = demands.Contains((b, item));
                 string reason = null;

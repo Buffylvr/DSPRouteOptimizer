@@ -132,11 +132,11 @@ tr: {0:0.#} Min. stumm
 en: Open Route Optimizer
 tr: Route Optimizer öffnen
 
-en: {0} dry {1:0}% of the time ({2} ILS, {3})
-tr: {0} leer {1:0}% der Zeit ({2} ILS, {3})
+en: {0} dry {1:0.#}% of the time ({2} ILS, {3})
+tr: {0} leer {1:0.#}% der Zeit ({2} ILS, {3})
 
-en: , worst {0} {1:0}%
-tr: , am schlimmsten {0} {1:0}%
+en: , worst {0} {1:0.#}%
+tr: , am schlimmsten {0} {1:0.#}%
 
 en: {0} more
 tr: {0} weitere
@@ -528,3 +528,48 @@ tr: Schließen
 en: Cancel
 tr: Abbrechen
 
+
+en: This list was made {0:0} game minute(s) ago and stays as it is while the window is open, so it won't change while you work through it.
+tr: Diese Liste wurde vor {0:0} Spielminute(n) erstellt und bleibt unverändert, solange das Fenster offen ist, damit sie sich beim Durcharbeiten nicht ändert.
+
+en: Refresh list
+tr: Liste aktualisieren
+
+en: Re-evaluating logistics based on the routes you just changed
+tr: Logistik wird anhand der gerade geänderten Routen neu bewertet
+
+en: Ships need time to settle into the new routes, so suggestions made now would be based on the old traffic. New suggestions in about {0:0} game minute(s).
+tr: Die Schiffe brauchen Zeit, sich auf die neuen Routen einzustellen; Vorschläge jetzt würden auf dem alten Verkehr beruhen. Neue Vorschläge in etwa {0:0} Spielminute(n).
+
+en: Make suggestions now
+tr: Jetzt Vorschläge machen
+
+en: Never suggest...
+tr: Nie mehr vorschlagen...
+
+en: Never make route suggestions for:
+tr: Nie mehr Routen vorschlagen für:
+
+en: planet {0}
+tr: Planet {0}
+
+en: the planet {0}
+tr: den Planeten {0}
+
+en: the {0} system
+tr: das System {0}
+
+en: product {0}
+tr: Produkt {0}
+
+en: Won't make route suggestions for {0} again (saved with the game). Undo it in the never-suggest list at the bottom.
+tr: Für {0} werden keine Routen mehr vorgeschlagen (mit dem Spielstand gespeichert). Rückgängig in der Liste „Nie mehr vorschlagen“ unten.
+
+en: Never suggest for ({0})
+tr: Nie mehr vorschlagen für ({0})
+
+en: Allow again
+tr: Wieder erlauben
+
+en: Allowed again. Its suggestions come back after they hold for the usual time.
+tr: Wieder erlaubt. Seine Vorschläge kommen zurück, nachdem sie die übliche Zeit gehalten haben.

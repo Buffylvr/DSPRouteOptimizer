@@ -132,11 +132,11 @@ tr: Posponer {0:0.#} min
 en: Open Route Optimizer
 tr: Abrir Route Optimizer
 
-en: {0} dry {1:0}% of the time ({2} ILS, {3})
-tr: {0} vacío el {1:0}% del tiempo ({2} ILS, {3})
+en: {0} dry {1:0.#}% of the time ({2} ILS, {3})
+tr: {0} vacío el {1:0.#}% del tiempo ({2} ILS, {3})
 
-en: , worst {0} {1:0}%
-tr: , peor {0} {1:0}%
+en: , worst {0} {1:0.#}%
+tr: , peor {0} {1:0.#}%
 
 en: {0} more
 tr: {0} más
@@ -528,3 +528,48 @@ tr: Cerrar
 en: Cancel
 tr: Cancelar
 
+
+en: This list was made {0:0} game minute(s) ago and stays as it is while the window is open, so it won't change while you work through it.
+tr: Esta lista se hizo hace {0:0} minuto(s) de juego y no cambia mientras la ventana esté abierta, para que no se mueva mientras la revisas.
+
+en: Refresh list
+tr: Actualizar lista
+
+en: Re-evaluating logistics based on the routes you just changed
+tr: Reevaluando la logística según las rutas que acabas de cambiar
+
+en: Ships need time to settle into the new routes, so suggestions made now would be based on the old traffic. New suggestions in about {0:0} game minute(s).
+tr: Las naves necesitan tiempo para adaptarse a las nuevas rutas; las sugerencias de ahora se basarían en el tráfico anterior. Nuevas sugerencias en unos {0:0} minuto(s) de juego.
+
+en: Make suggestions now
+tr: Sugerir ahora
+
+en: Never suggest...
+tr: No sugerir nunca...
+
+en: Never make route suggestions for:
+tr: No sugerir nunca rutas para:
+
+en: planet {0}
+tr: planeta {0}
+
+en: the planet {0}
+tr: el planeta {0}
+
+en: the {0} system
+tr: el sistema {0}
+
+en: product {0}
+tr: producto {0}
+
+en: Won't make route suggestions for {0} again (saved with the game). Undo it in the never-suggest list at the bottom.
+tr: No se volverán a sugerir rutas para {0} (se guarda con la partida). Puedes deshacerlo en la lista «No sugerir nunca» de abajo.
+
+en: Never suggest for ({0})
+tr: No sugerir nunca para ({0})
+
+en: Allow again
+tr: Permitir de nuevo
+
+en: Allowed again. Its suggestions come back after they hold for the usual time.
+tr: Permitido de nuevo. Sus sugerencias vuelven tras mantenerse el tiempo habitual.

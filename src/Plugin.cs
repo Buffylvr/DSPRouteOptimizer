@@ -17,7 +17,7 @@ namespace RouteOptimizer
     {
         public const string Guid = "buffylvr.dsp.routeoptimizer";
         public const string Name = "Route Optimizer";
-        public const string Version = "1.2.0";
+        public const string Version = "1.3.0";
         private const string ZhNote = "\n（中文由 AI 语言模型生成，作者不懂中文。）";
 
         internal static ManualLogSource Log;
@@ -31,6 +31,7 @@ namespace RouteOptimizer
         private ConfigEntry<int> volumePercent;
         private ConfigEntry<bool> playWithSoundOff;
         private ConfigEntry<bool> useCurrentSpeed;
+        private ConfigEntry<float> reevaluateMinutes;
         private ConfigEntry<string> noticePosition;
         private ConfigEntry<float> newSlotGrace;
         private Harmony harmony;
@@ -72,11 +73,16 @@ namespace RouteOptimizer
                 + "false: use the round-trip times measured at Logistics Carrier Engine level 84 (vessel speed 25,500 m/s). Also a checkbox in the Route review tab.\n"
                 + "航线检查的估算（释放的运输船、节省的曲速航行）使用你当前由运输船引擎（Logistics Carrier Engine）研究决定的运输船速度和曲速。"
                 + "false：使用在运输船引擎 84 级（运输船速度 25,500 米/秒）下实测的往返时间。也可在“航线检查”标签页中勾选。" + ZhNote);
+            reevaluateMinutes = Config.Bind("RouteReview", "ReevaluateMinutes", 15f,
+                "After you add, replace or switch off routes and close the window, the Route review tab waits this many game minutes for the ships to settle "
+                + "before it suggests again (a \"Make suggestions now\" button skips the wait). 0: no wait.\n"
+                + "在你添加、替换或关闭航线并关闭窗口后，“航线检查”标签页会等待这么多游戏分钟，让运输船适应后再给出建议（“立即给出建议”按钮可跳过等待）。0：不等待。" + ZhNote);
             IlsCensus.ReportReady += IlsAlarm.Evaluate;
             ApplyConfig();
             Config.SettingChanged += (_, __) => ApplyConfig();
             harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Patches));
+            harmony.PatchAll(typeof(EscapeClose));
             Log.LogInfo($"{Name} {Version} loaded");
         }
 
@@ -88,6 +94,7 @@ namespace RouteOptimizer
             Sound.Volume = Mathf.Clamp(volumePercent.Value, 0, 100) / 100f;
             Sound.PlayWithSoundOff = playWithSoundOff.Value;
             IlsCensus.UseCurrentVesselSpeed = useCurrentSpeed.Value;
+            IlsWindow.ReevaluateMinutes = Mathf.Max(0f, reevaluateMinutes.Value);
             IlsCensus.NewSlotGraceMinutes = Mathf.Max(0f, newSlotGrace.Value);
             IlsWindow.NoticeFx = IlsWindow.NoticeFy = float.NaN;
             string[] xy = (noticePosition.Value ?? "").Split(',');
