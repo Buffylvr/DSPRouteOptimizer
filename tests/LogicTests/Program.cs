@@ -219,7 +219,7 @@ internal static class Program
         Check("ils alarm: a planet under the planet threshold doesn't alarm", IlsAlarm.State == AlarmState.Normal);
         IlsAlarm.Evaluate(PlanetReport(35)); IlsAlarm.Evaluate(PlanetReport(35));
         Check("ils alarm: one planet over the planet threshold alarms though the cluster is under",
-            IlsAlarm.State == AlarmState.Alarming && IlsAlarm.WorstPlanet.TryGetValue(1006, out var wp) && wp.PlanetId == 101);
+            IlsAlarm.State == AlarmState.Alarming && IlsAlarm.StarvedPlanets.TryGetValue(1006, out var wp) && wp[0].PlanetId == 101);
         IlsAlarm.ResetSettings();
         IlsAlarm.ResetRuntime();
     }

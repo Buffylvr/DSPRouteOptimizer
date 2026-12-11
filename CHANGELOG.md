@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1
+- **Smoother game:** the ILS scan no longer reads every station in one frame (about 9 ms, a stutter every second); it resumes across frames with a small time budget per frame.
+- The shortage report is built on a worker thread (it took about 14 ms on a very large save, a stutter every minute).
+- Supplier capacity (max production) in the Supply planets tab is counted by Route Optimizer's own spread-out counter, not the game's recount, which stalled big planets for 10-25 ms.
+- The shortage notice names the starved planets instead of the item-wide percentage: "Coal: Propus I dry 44%, Muliphein II dry 31%" (planets whose ILS of the item are dry 10%+ of the time, worst first, up to 4 then "N more"). When the alarm trips is unchanged.
+
 ## 1.3.0
 - **Open Route Optimizer** on the shortage banner always opens on the **Shortages** tab (it used to open on the last tab used).
 - Escape closes the Route Optimizer window first, before any game window.

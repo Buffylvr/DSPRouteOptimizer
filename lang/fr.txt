@@ -132,11 +132,8 @@ tr: Veille {0:0.#} min
 en: Open Route Optimizer
 tr: Ouvrir Route Optimizer
 
-en: {0} dry {1:0.#}% of the time ({2} ILS, {3})
-tr: {0} à sec {1:0.#}% du temps ({2} ILS, {3})
-
-en: , worst {0} {1:0.#}%
-tr: , pire {0} {1:0.#}%
+en: {0} dry {1:0}%
+tr: {0} à sec {1:0}%
 
 en: {0} more
 tr: {0} de plus

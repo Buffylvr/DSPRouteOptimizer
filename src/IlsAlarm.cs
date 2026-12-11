@@ -23,8 +23,8 @@ namespace RouteOptimizer
         // runtime
         public static AlarmState State { get; private set; } = AlarmState.Normal;
         public static readonly List<ItemShortage> Raised = new List<ItemShortage>();
-        /// <summary>Worst starved planet per raised item (when there is one), for the notice text.</summary>
-        public static readonly Dictionary<int, PlanetAdvice> WorstPlanet = new Dictionary<int, PlanetAdvice>();
+        /// <summary>Starved planets (ILS dry 10%+ of the time) per raised item, worst first, for the notice text.</summary>
+        public static readonly Dictionary<int, List<PlanetAdvice>> StarvedPlanets = new Dictionary<int, List<PlanetAdvice>>();
         private static int windowsOver;
         private static long snoozeUntilTick;
         /// <summary>Game minutes an item stays out of the alarm after a fix for it is applied from the window.</summary>
@@ -43,7 +43,7 @@ namespace RouteOptimizer
         {
             State = AlarmState.Normal;
             Raised.Clear();
-            WorstPlanet.Clear();
+            StarvedPlanets.Clear();
             windowsOver = 0;
             snoozeUntilTick = 0;
             quietUntil.Clear();
@@ -70,7 +70,7 @@ namespace RouteOptimizer
         {
             if (Raised.RemoveAll(s => s.ItemId == itemId) > 0)
             {
-                WorstPlanet.Remove(itemId);
+                StarvedPlanets.Remove(itemId);
                 if (Raised.Count == 0)
                 {
                     State = AlarmState.Normal;
@@ -121,11 +121,11 @@ namespace RouteOptimizer
             quietEnded.Clear();
             Raised.Clear();
             Raised.AddRange(over);
-            WorstPlanet.Clear();
+            StarvedPlanets.Clear();
             foreach (ItemShortage s in over)
             {
-                PlanetAdvice worst = report.Planets.Where(p => p.ItemId == s.ItemId).OrderByDescending(p => p.DryPct).FirstOrDefault();
-                if (worst != null) WorstPlanet[s.ItemId] = worst;
+                List<PlanetAdvice> starved = report.Planets.Where(p => p.ItemId == s.ItemId).OrderByDescending(p => p.DryPct).ToList();
+                if (starved.Count > 0) StarvedPlanets[s.ItemId] = starved;
             }
             if (over.Count == 0)
             {

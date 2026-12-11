@@ -132,11 +132,8 @@ tr: Отложить на {0:0.#} мин
 en: Open Route Optimizer
 tr: Открыть Route Optimizer
 
-en: {0} dry {1:0.#}% of the time ({2} ILS, {3})
-tr: {0} пусто {1:0.#}% времени ({2} ILS, {3})
-
-en: , worst {0} {1:0.#}%
-tr: , хуже всего {0} {1:0.#}%
+en: {0} dry {1:0}%
+tr: {0} пусто {1:0}%
 
 en: {0} more
 tr: ещё {0}

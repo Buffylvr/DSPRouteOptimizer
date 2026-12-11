@@ -341,16 +341,23 @@ namespace RouteOptimizer
             }
         }
 
+        /// <summary>"Coal: Propus I dry 44%, Muliphein II dry 31%": the planets whose ILS of the item are starved (dry 10%+), worst first.</summary>
         private static string Summary()
         {
+            const int MaxPlanets = 4;
+            string Dry(string name, double pct) => string.Format(CultureInfo.InvariantCulture, L.T("{0} dry {1:0}%", "{0} 断供 {1:0}%"), name, pct);
             var parts = IlsAlarm.Raised.Take(3).Select(s =>
             {
-                string text = string.Format(CultureInfo.InvariantCulture, L.T("{0} dry {1:0.#}% of the time ({2} ILS, {3})", "{0} {1:0.#}% 的时间断供（{2} 个星际物流站，{3}）"), s.Name, s.DryPct, s.SlotsDry10, DryCauses.Label(s.MainCause));
-                if (IlsAlarm.WorstPlanet.TryGetValue(s.ItemId, out PlanetAdvice p))
+                if (!IlsAlarm.StarvedPlanets.TryGetValue(s.ItemId, out List<PlanetAdvice> planets) || planets.Count == 0)
                 {
-                    text += string.Format(CultureInfo.InvariantCulture, L.T(", worst {0} {1:0.#}%", "，最严重 {0} {1:0.#}%"), IlsCensus.PlanetName(p.PlanetId), p.DryPct);
+                    return Dry(s.Name, s.DryPct);
                 }
-                return text;
+                string list = string.Join(", ", planets.Take(MaxPlanets).Select(p => Dry(IlsCensus.PlanetName(p.PlanetId), p.DryPct)));
+                if (planets.Count > MaxPlanets)
+                {
+                    list += ", " + L.T($"{planets.Count - MaxPlanets} more", $"另有 {planets.Count - MaxPlanets} 项");
+                }
+                return string.Format(CultureInfo.InvariantCulture, L.T("{0}: {1}", "{0}：{1}"), s.Name, list);
             }).ToList();
             if (IlsAlarm.Raised.Count > 3)
             {
@@ -1255,7 +1262,7 @@ namespace RouteOptimizer
             {
                 capacityRequestedFor = report.Tick;
                 capacityRequestedItem = selectedSupplyItem;
-                IlsCensus.RequestCapacity(rows.Select(r => r.PlanetId));
+                IlsCensus.RequestCapacity(selectedSupplyItem, rows.Select(r => r.PlanetId));
             }
             string name = IlsCensus.ItemName(selectedSupplyItem);
             GUILayout.Label(L.T($"{name}: supplier planets", $"{name}：供应星球"), GameSkin.Header);

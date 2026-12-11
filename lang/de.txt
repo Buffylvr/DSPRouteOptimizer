@@ -132,11 +132,8 @@ tr: {0:0.#} Min. stumm
 en: Open Route Optimizer
 tr: Route Optimizer öffnen
 
-en: {0} dry {1:0.#}% of the time ({2} ILS, {3})
-tr: {0} leer {1:0.#}% der Zeit ({2} ILS, {3})
-
-en: , worst {0} {1:0.#}%
-tr: , am schlimmsten {0} {1:0.#}%
+en: {0} dry {1:0}%
+tr: {0} leer {1:0}%
 
 en: {0} more
 tr: {0} weitere
