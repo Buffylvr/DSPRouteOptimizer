@@ -132,11 +132,8 @@ tr: {0:0.#}분 일시 중지
 en: Open Route Optimizer
 tr: Route Optimizer 열기
 
-en: {0} dry {1:0.#}% of the time ({2} ILS, {3})
-tr: {0} {1:0.#}%의 시간 동안 비어 있음 (ILS {2}개, {3})
-
-en: , worst {0} {1:0.#}%
-tr: , 최악 {0} {1:0.#}%
+en: {0} dry {1:0}%
+tr: {0} 비어 있음 {1:0}%
 
 en: {0} more
 tr: {0}개 더
