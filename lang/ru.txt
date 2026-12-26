@@ -570,3 +570,6 @@ tr: Разрешить снова
 
 en: Allowed again. Its suggestions come back after they hold for the usual time.
 tr: Снова разрешено. Предложения вернутся после обычного времени удержания.
+
+en: {0}: {1}
+tr: {0}: {1}

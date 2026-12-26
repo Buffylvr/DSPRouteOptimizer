@@ -570,3 +570,6 @@ tr: Autoriser de nouveau
 
 en: Allowed again. Its suggestions come back after they hold for the usual time.
 tr: Autorisé de nouveau. Ses suggestions reviennent après le délai de maintien habituel.
+
+en: {0}: {1}
+tr: {0} : {1}

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.2
+- Translations: the last untranslated label now has French, German, Japanese, Korean, Spanish and Russian text.
+
 ## 1.3.1
 - **Smoother game:** the ILS scan no longer reads every station in one frame (about 9 ms, a stutter every second); it resumes across frames with a small time budget per frame.
 - The shortage report is built on a worker thread (it took about 14 ms on a very large save, a stutter every minute).

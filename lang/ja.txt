@@ -570,3 +570,6 @@ tr: 再び許可
 
 en: Allowed again. Its suggestions come back after they hold for the usual time.
 tr: 再び許可しました。通常の保持時間を満たすと提案が戻ります。
+
+en: {0}: {1}
+tr: {0}：{1}

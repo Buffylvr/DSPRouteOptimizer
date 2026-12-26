@@ -570,3 +570,6 @@ tr: 다시 허용
 
 en: Allowed again. Its suggestions come back after they hold for the usual time.
 tr: 다시 허용했습니다. 평소의 유지 시간이 지나면 제안이 다시 나타납니다.
+
+en: {0}: {1}
+tr: {0}: {1}

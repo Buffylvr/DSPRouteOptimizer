@@ -570,3 +570,6 @@ tr: Wieder erlauben
 
 en: Allowed again. Its suggestions come back after they hold for the usual time.
 tr: Wieder erlaubt. Seine Vorschläge kommen zurück, nachdem sie die übliche Zeit gehalten haben.
+
+en: {0}: {1}
+tr: {0}: {1}
